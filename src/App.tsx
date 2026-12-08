@@ -1,0 +1,1114 @@
+import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Header } from './components/Header'
+import { TalkZone } from './components/TalkZone'
+import { VoiceDock } from './components/VoiceDock'
+import { ChatFeed } from './components/ChatFeed'
+import { Toast, type ToastData } from './components/Toast'
+
+const GuidesSheet = lazy(() => import('./components/GuidesSheet').then((m) => ({ default: m.GuidesSheet })))
+const SettingsDrawer = lazy(() =>
+  import('./components/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer })),
+)
+const SimulateModal = lazy(() => import('./components/SimulateModal').then((m) => ({ default: m.SimulateModal })))
+const EmergencyOverlay = lazy(() =>
+  import('./components/EmergencyOverlay').then((m) => ({ default: m.EmergencyOverlay })),
+)
+const BillboardModal = lazy(() => import('./components/BillboardModal').then((m) => ({ default: m.BillboardModal })))
+const ShiftLogModal = lazy(() => import('./components/ShiftLogModal').then((m) => ({ default: m.ShiftLogModal })))
+import { LANGUAGES, type LangCode, type Side } from './data/languages'
+import { WISPR_DEMO_BEAT, type SampleConversation } from './data/samples'
+import { UI_STRINGS } from './data/uiStrings'
+import {
+  offlineTranslate,
+  scenarioTranslation,
+  translate,
+  type ApiSettings,
+  type ConversationTurn,
+  type TranslationResult,
+} from './lib/translate'
+import type { ChatMessage, MessageOrigin, SpeechEngine } from './lib/chat'
+import {
+  isDeviceRecognitionSupported,
+  startDeviceRecognition,
+  startRecording,
+  transcribeWithWhisper,
+  type RecognitionHandle,
+  type RecordingHandle,
+} from './lib/recognition'
+import { isNativeApp } from './lib/platform'
+import { fetchServerCapabilities, type ServerCapabilities } from './lib/proxy'
+import {
+  WisprApiError,
+  detectSiteTerms,
+  startWisprRecording,
+  transcribeWithWispr,
+  type WisprRecordingHandle,
+} from './lib/wispr'
+import { blobToWav16k } from './lib/wav'
+import { playConfirmTone, startMicrophone, stopAlarm, stopMicrophone } from './lib/audio'
+import { hapticNotify } from './lib/haptics'
+import { tts } from './lib/tts'
+import { App as CapacitorApp } from '@capacitor/app'
+import { StatusBar, Style } from '@capacitor/status-bar'
+import { SplashScreen } from '@capacitor/splash-screen'
+import {
+  clearMessages,
+  loadFeedback,
+  loadMessages,
+  loadPrefs,
+  loadSettings,
+  saveFeedback,
+  saveMessages,
+  savePrefs,
+  saveSettings,
+  type ThemeMode,
+} from './lib/storage'
+
+type SheetName = 'guides' | 'settings' | 'simulate' | 'shift-log' | null
+
+interface TalkSession {
+  turnId: number
+  side: Side
+  sourceLang: LangCode
+  recognition: RecognitionHandle
+  recorder: RecordingHandle | null
+  wisprRecorder: WisprRecordingHandle | null
+  startedAt: number
+  errorShown: boolean
+}
+
+interface DemoState {
+  sampleId: string
+  title: string
+  side: Side
+  current: number
+  total: number
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+const uid = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+
+const SILENT_RECOGNITION: RecognitionHandle = {
+  supported: false,
+  stop: async () => ({ transcript: '' }),
+  cancel: () => undefined,
+}
+
+export default function App() {
+  const initialPrefs = useRef(loadPrefs()).current
+  const [workerLang, setWorkerLang] = useState<LangCode>(initialPrefs.workerLang)
+  const [localLang, setLocalLang] = useState<LangCode>(initialPrefs.localLang)
+  const [flipped, setFlipped] = useState(initialPrefs.flipped)
+  const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme)
+  const [settings, setSettings] = useState<ApiSettings>(loadSettings)
+  const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
+  const [listeningSide, setListeningSide] = useState<Side | null>(null)
+  const [processingSide, setProcessingSide] = useState<Side | null>(null)
+  const [interim, setInterim] = useState<{ side: Side; text: string } | null>(null)
+  const [speakingId, setSpeakingId] = useState<string | null>(null)
+  const [micError, setMicError] = useState('')
+  const [sheet, setSheet] = useState<SheetName>(null)
+  const [emergencyOpen, setEmergencyOpen] = useState(false)
+  const [billboardMessage, setBillboardMessage] = useState<ChatMessage | null>(null)
+  const [mountedModals, setMountedModals] = useState({
+    guides: false,
+    settings: false,
+    simulate: false,
+    emergency: false,
+    billboard: false,
+    shiftLog: false,
+  })
+  const [demo, setDemo] = useState<DemoState | null>(null)
+  const [toast, setToast] = useState<ToastData | null>(null)
+  const [needsOnboarding, setNeedsOnboarding] = useState<boolean>(() => {
+    try {
+      return !localStorage.getItem('vanisetu.onboarded.v1')
+    } catch {
+      return false
+    }
+  })
+  const [serverCaps, setServerCaps] = useState<ServerCapabilities>({
+    available: false,
+    wispr: false,
+    ai: false,
+    whisper: false,
+    tts: false,
+  })
+  const [wisprBypassed, setWisprBypassed] = useState(false)
+
+  const talkRef = useRef<TalkSession | null>(null)
+  const turnSeqRef = useRef(0)
+  const micRequestRef = useRef(0)
+  const sampleRunRef = useRef(0)
+  const mountedRef = useRef(true)
+  const speakingRef = useRef<string | null>(null)
+  const toastTimerRef = useRef<number | null>(null)
+
+  const demoRunning = Boolean(demo)
+  const nativeApp = isNativeApp()
+  const wisprProxy = !nativeApp && !settings.wisprKey.trim() && serverCaps.wispr
+  const aiProxy = !nativeApp && !settings.apiKey.trim() && serverCaps.ai
+  const whisperProxy = !nativeApp && !settings.speechKey.trim() && serverCaps.whisper
+  const aiReady = Boolean(settings.apiKey.trim()) || aiProxy
+  const wisprReady = (Boolean(settings.wisprKey.trim()) || wisprProxy) && !wisprBypassed
+  const whisperReady = Boolean(settings.speechKey.trim()) || whisperProxy
+
+  const markOnboarded = () => {
+    if (!needsOnboarding) return
+    setNeedsOnboarding(false)
+    try {
+      localStorage.setItem('vanisetu.onboarded.v1', '1')
+    } catch {
+      // Ignore storage failures.
+    }
+  }
+
+  const showToast = (
+    message: string,
+    tone: ToastData['tone'] = 'info',
+    action?: ToastData['action'],
+  ) => {
+    if (!mountedRef.current) return
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+    setToast({ id: Date.now(), message, tone, action })
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null)
+      toastTimerRef.current = null
+    }, 5200)
+  }
+
+  const dismissToast = () => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+    toastTimerRef.current = null
+    setToast(null)
+  }
+
+  const stopSpeaking = () => {
+    speakingRef.current = null
+    tts.stop()
+    setSpeakingId(null)
+  }
+
+  const speakMessage = async (message: ChatMessage): Promise<boolean> => {
+    if (!tts.isSupported()) return false
+    speakingRef.current = message.id
+    setSpeakingId(message.id)
+    const ok = await tts.speak(message.translatedText, message.targetLang, {
+      onStart: () => {
+        if (speakingRef.current === message.id) setSpeakingId(message.id)
+      },
+      onEnd: () => {
+        if (speakingRef.current === message.id) {
+          speakingRef.current = null
+          setSpeakingId(null)
+        }
+      },
+    })
+    if (!ok && speakingRef.current === message.id) {
+      speakingRef.current = null
+      setSpeakingId(null)
+    }
+    return ok
+  }
+
+  const pushMessage = (message: ChatMessage) => {
+    setMessages((current) => [...current.slice(-49), message])
+  }
+
+  const toMessage = (
+    result: TranslationResult,
+    side: Side,
+    origin: MessageOrigin,
+    speechEngine?: SpeechEngine,
+    meta?: { durationMs?: number; detectedTerms?: string[]; rawTranscript?: string },
+  ): ChatMessage => ({
+    id: uid(),
+    side,
+    sourceLang: result.sourceLang,
+    targetLang: result.targetLang,
+    sourceText: result.sourceText,
+    translatedText: result.translatedText,
+    phonetic: result.phonetic,
+    confidence: result.confidence,
+    engine: result.engine,
+    speechEngine,
+    origin,
+    matchedScenarioId: result.matchedScenarioId,
+    durationMs: meta?.durationMs,
+    detectedTerms: meta?.detectedTerms,
+    rawTranscript: meta?.rawTranscript,
+    entities: result.entities,
+    title: result.title,
+    category: result.category,
+    icon: result.icon,
+    createdAt: Date.now(),
+    needsConfirmation: result.needsConfirmation,
+    suggestedScenarioIds: result.suggestedScenarioIds,
+    noMatch:
+      result.engine === 'offline' &&
+      result.sourceLang !== result.targetLang &&
+      !result.matchedScenarioId &&
+      !result.needsConfirmation &&
+      result.confidence < 0.3,
+    apiError: result.apiError,
+  })
+
+  const buildHistory = (): ConversationTurn[] =>
+    messages
+      .filter((item) => item.origin !== 'sample' && !item.noMatch)
+      .slice(-6)
+      .map((item) => ({
+        role: item.side,
+        sourceText: item.sourceText,
+        translatedText: item.translatedText,
+      }))
+
+  const cancelActiveTalk = () => {
+    turnSeqRef.current += 1
+    const session = talkRef.current
+    setListeningSide(null)
+    setInterim(null)
+    setProcessingSide(null)
+    if (!session) return
+    talkRef.current = null
+    micRequestRef.current += 1
+    session.recognition.cancel()
+    session.recorder?.cancel()
+    session.wisprRecorder?.cancel()
+    stopMicrophone()
+  }
+
+  const stopDemo = (announce = true) => {
+    const wasRunning = Boolean(demo)
+    sampleRunRef.current += 1
+    setDemo(null)
+    setInterim(null)
+    stopSpeaking()
+    if (announce && wasRunning) showToast('Sample conversation stopped.', 'info')
+  }
+
+  const startTalk = async (side: Side) => {
+    if (talkRef.current || processingSide || demoRunning || emergencyOpen) return
+    dismissToast()
+    const canRecognize = !wisprReady && isDeviceRecognitionSupported()
+    const canCapture = wisprReady || whisperReady
+    if (!canRecognize && !canCapture) {
+      showToast(
+        'Live speech is not available on this device. Add a Wispr Flow key in Settings, or use the picture guides.',
+        'warning',
+      )
+      return
+    }
+
+    stopSpeaking()
+    setMicError('')
+    setInterim({ side, text: '' })
+    setListeningSide(side)
+
+    const sourceLang = side === 'labour' ? workerLang : localLang
+    const language = LANGUAGES[sourceLang]
+    const session: TalkSession = {
+      turnId: ++turnSeqRef.current,
+      side,
+      sourceLang,
+      recognition: SILENT_RECOGNITION,
+      recorder: null,
+      wisprRecorder: null,
+      startedAt: Date.now(),
+      errorShown: false,
+    }
+
+    if (canRecognize) {
+      session.recognition = startDeviceRecognition(
+        language.recognitionLocale,
+        {
+          onInterim: (text) => {
+            if (talkRef.current?.side === side) setInterim({ side, text })
+          },
+          onError: (message) => {
+            if (session.errorShown) return
+            session.errorShown = true
+            showToast(message, 'warning')
+          },
+        },
+        sourceLang === 'ori' ? 'hi-IN' : undefined,
+      )
+    }
+    talkRef.current = session
+
+    const requestId = ++micRequestRef.current
+    const analyser = await startMicrophone()
+    if (!mountedRef.current) return
+    if (micRequestRef.current !== requestId || talkRef.current !== session) {
+      if (!talkRef.current) stopMicrophone()
+      return
+    }
+
+    if (!analyser) {
+      setMicError('Voice bars off')
+      if (!canRecognize) {
+        session.recognition.cancel()
+        talkRef.current = null
+        micRequestRef.current += 1
+        setListeningSide(null)
+        setInterim(null)
+        void hapticNotify('error')
+        showToast('Microphone is blocked. Use the picture guides or Demo.', 'error')
+        return
+      }
+    } else if (wisprReady) {
+      session.wisprRecorder = startWisprRecording()
+      if (!session.wisprRecorder) {
+        session.recorder = startRecording()
+      }
+      if (!session.wisprRecorder && !session.recorder) {
+        session.recognition.cancel()
+        talkRef.current = null
+        micRequestRef.current += 1
+        setListeningSide(null)
+        setInterim(null)
+        void hapticNotify('error')
+        showToast('Could not record audio for Wispr Flow. Try the picture guides.', 'error')
+        return
+      }
+    } else if (whisperReady) {
+      session.recorder = startRecording()
+    }
+  }
+
+  const stopTalk = async () => {
+    const session = talkRef.current
+    if (!session) return
+    const turnId = session.turnId
+    const releaseStartedAt = performance.now()
+    talkRef.current = null
+    micRequestRef.current += 1
+    setListeningSide(null)
+    setInterim(null)
+    setProcessingSide(session.side)
+
+    const recognitionPromise = session.recognition.stop()
+    const wisprPromise: Promise<Blob | null> = session.wisprRecorder
+      ? session.wisprRecorder.stop()
+      : Promise.resolve(null)
+    let blob: Blob | null = null
+    if (session.recorder) {
+      try {
+        blob = await session.recorder.stop()
+      } catch {
+        blob = null
+      }
+    }
+    stopMicrophone()
+
+    let wav: Blob | null = null
+    if (wisprReady) {
+      try {
+        wav = await wisprPromise
+      } catch {
+        wav = null
+      }
+      if (!wav && blob) {
+        try {
+          wav = await blobToWav16k(blob)
+        } catch {
+          wav = null
+        }
+      }
+    }
+
+    let wisprText: string | null = null
+    let wisprError = ''
+    let wisprAuthError = false
+    if (wisprReady) {
+      if (!wav) {
+        wisprError = 'no audio was captured.'
+      } else {
+        try {
+          wisprText = await transcribeWithWispr(
+            wav,
+            session.sourceLang,
+            settings.wisprKey,
+            wisprProxy,
+            serverCaps.available,
+          )
+        } catch (error) {
+          wisprAuthError = error instanceof WisprApiError && error.isAuthError
+          wisprError = error instanceof Error ? error.message : 'transcription failed.'
+        }
+      }
+    }
+
+    let whisperText: string | null = null
+    let whisperError = ''
+    const fallbackAudio = wav ?? blob
+    if (!wisprText && fallbackAudio && whisperReady && !wisprAuthError) {
+      try {
+        whisperText = await transcribeWithWhisper(fallbackAudio, session.sourceLang, settings, whisperProxy)
+      } catch (error) {
+        whisperError = error instanceof Error ? error.message : 'Speech API failed.'
+      }
+    }
+
+    let recognitionResult: { transcript: string; error?: string } = { transcript: '' }
+    try {
+      recognitionResult = await recognitionPromise
+    } catch {
+      recognitionResult = { transcript: '', error: 'recognition-failed' }
+    }
+
+    if (!mountedRef.current || turnSeqRef.current !== turnId) return
+
+    const transcript = (wisprText || whisperText || recognitionResult.transcript || '').trim()
+    const duration = Date.now() - session.startedAt
+
+    if (!transcript) {
+      setProcessingSide(null)
+      if (wisprError) {
+        void hapticNotify('warning')
+        if (!wisprAuthError && isDeviceRecognitionSupported()) {
+          setWisprBypassed(true)
+          showToast(
+            `Wispr Flow: ${wisprError} Switched to Device speech backup — hold and speak again.`,
+            'warning',
+          )
+        } else {
+          showToast(
+            `Wispr Flow: ${wisprError}${whisperError ? ` Speech API: ${whisperError}` : ''} Use the picture guides if this repeats.`,
+            'warning',
+          )
+        }
+      } else if (whisperError) {
+        void hapticNotify('warning')
+        showToast(`Speech API: ${whisperError} Use the picture guides if this repeats.`, 'warning')
+      } else if (duration < 450) {
+        showToast('Hold the button while you speak, then release to translate.', 'info')
+      } else if (!session.errorShown) {
+        showToast('No words were heard. Hold the button, speak clearly, then release.', 'warning')
+      }
+      return
+    }
+
+    const targetLang = session.side === 'labour' ? localLang : workerLang
+    const speechEngine: SpeechEngine = wisprText ? 'wispr' : whisperText ? 'whisper' : 'device'
+    try {
+      const result = await translate(transcript, session.sourceLang, targetLang, settings, aiProxy, buildHistory())
+      if (!mountedRef.current || turnSeqRef.current !== turnId) return
+      const durationMs = Math.max(1, Math.round(performance.now() - releaseStartedAt))
+      const detectedTerms = detectSiteTerms(transcript)
+      const message = toMessage(result, session.side, 'voice', speechEngine, {
+        durationMs,
+        detectedTerms: detectedTerms.length ? detectedTerms : undefined,
+      })
+      pushMessage(message)
+      markOnboarded()
+      setProcessingSide(null)
+      playConfirmTone()
+      void hapticNotify('success')
+      if (result.apiError) {
+        showToast(`AI unavailable: ${result.apiError} Guided phrase fallback used.`, 'warning')
+      } else if (message.needsConfirmation) {
+        showToast('Did you mean one of these? Tap a picture card to confirm & speak.', 'info')
+      } else if (message.noMatch) {
+        showToast('No exact guided match — tap Picture Guides or add an AI key for free-form speech.', 'info')
+      }
+      if (!message.needsConfirmation && !message.noMatch) {
+        void speakMessage(message)
+      }
+    } catch {
+      if (!mountedRef.current || turnSeqRef.current !== turnId) return
+      setProcessingSide(null)
+      void hapticNotify('error')
+      showToast('Could not translate that. Please try again or tap a picture guide.', 'error')
+    }
+  }
+
+  const changeWorkerLang = (lang: LangCode) => {
+    if (talkRef.current || processingSide || demoRunning) return
+    setWorkerLang(lang)
+  }
+
+  const changeLocalLang = (lang: LangCode) => {
+    if (talkRef.current || processingSide || demoRunning) return
+    setLocalLang(lang)
+  }
+
+  const handleFeedback = (id: string, value: 'up' | 'down') => {
+    setMessages((current) => current.map((message) => (message.id === id ? { ...message, feedback: value } : message)))
+    setBillboardMessage((current) => (current?.id === id ? { ...current, feedback: value } : current))
+    const counts = loadFeedback()
+    counts[value] += 1
+    saveFeedback(counts)
+    showToast(
+      value === 'up'
+        ? 'Thank you — marked as understood.'
+        : 'Thank you. Try a picture guide or a simpler phrase next time.',
+      value === 'up' ? 'success' : 'info',
+    )
+  }
+
+  const handleClearChat = () => {
+    cancelActiveTalk()
+    if (demoRunning) stopDemo(false)
+    stopSpeaking()
+    setBillboardMessage(null)
+    setMessages([])
+    clearMessages()
+    showToast('Conversation cleared.', 'info')
+  }
+
+  const openGuides = () => {
+    dismissToast()
+    cancelActiveTalk()
+    if (demoRunning) stopDemo(false)
+    stopSpeaking()
+    setSheet('guides')
+  }
+
+  const openSettings = () => {
+    dismissToast()
+    cancelActiveTalk()
+    if (demoRunning) stopDemo(false)
+    stopSpeaking()
+    setSheet('settings')
+  }
+
+  const requestSettings = () => {
+    showToast(UI_STRINGS[workerLang].caregiverHoldHint, 'info', {
+      label: 'Open',
+      onClick: openSettings,
+    })
+  }
+
+  const openSimulate = () => {
+    dismissToast()
+    cancelActiveTalk()
+    if (demoRunning) stopDemo(false)
+    stopSpeaking()
+    setSheet('simulate')
+  }
+
+  const openEmergency = () => {
+    dismissToast()
+    cancelActiveTalk()
+    if (demoRunning) stopDemo(false)
+    stopSpeaking()
+    setSheet(null)
+    setEmergencyOpen(true)
+  }
+
+  const handleGuidePick = (scenarioId: string) => {
+    setSheet(null)
+    stopSpeaking()
+    const result = scenarioTranslation(scenarioId, workerLang, localLang)
+    const detectedTerms = detectSiteTerms(result.sourceText)
+    const message = toMessage(result, 'labour', 'guide', undefined, {
+      detectedTerms: detectedTerms.length ? detectedTerms : undefined,
+    })
+    pushMessage(message)
+    playConfirmTone()
+    void hapticNotify('success')
+    void speakMessage(message)
+  }
+
+  const handleQuickReply = (scenarioId: string, replySide: Side) => {
+    stopSpeaking()
+    const fromLang = replySide === 'labour' ? workerLang : localLang
+    const toLang = replySide === 'labour' ? localLang : workerLang
+    const result = scenarioTranslation(scenarioId, fromLang, toLang)
+    const detectedTerms = detectSiteTerms(result.sourceText)
+    const message = toMessage(result, replySide, 'reply', undefined, {
+      detectedTerms: detectedTerms.length ? detectedTerms : undefined,
+    })
+    pushMessage(message)
+    playConfirmTone()
+    void hapticNotify('success')
+    void speakMessage(message)
+  }
+
+  const handleConfirmSuggestion = (messageId: string, scenarioId: string) => {
+    stopSpeaking()
+    const targetItem = messages.find((item) => item.id === messageId)
+    const fromLang = targetItem?.sourceLang ?? workerLang
+    const toLang = targetItem?.targetLang ?? localLang
+    const result = scenarioTranslation(scenarioId, fromLang, toLang)
+    const detectedTerms = detectSiteTerms(result.sourceText)
+    const confirmed: ChatMessage = {
+      ...toMessage(result, targetItem?.side ?? 'labour', 'guide', targetItem?.speechEngine, {
+        detectedTerms: detectedTerms.length ? detectedTerms : undefined,
+        durationMs: targetItem?.durationMs,
+      }),
+      id: messageId,
+      sourceText: targetItem?.sourceText || result.sourceText,
+    }
+    setMessages((current) => current.map((item) => (item.id === messageId ? confirmed : item)))
+    playConfirmTone()
+    void hapticNotify('success')
+    void speakMessage(confirmed)
+  }
+
+  const handleSpeakWelcome = () => {
+    stopSpeaking()
+    markOnboarded()
+    const prompt = LANGUAGES[workerLang].welcomePrompt
+    if (!tts.isSupported()) {
+      showToast(prompt, 'info')
+      return
+    }
+    void tts.speak(prompt, workerLang)
+  }
+
+  const handleTextTrial = async (text: string) => {
+    const turnId = ++turnSeqRef.current
+    const started = performance.now()
+    setSheet(null)
+    stopSpeaking()
+    setProcessingSide('labour')
+    try {
+      const result = await translate(text, workerLang, localLang, settings, aiProxy, buildHistory())
+      if (!mountedRef.current || turnSeqRef.current !== turnId) return
+      const durationMs = Math.max(1, Math.round(performance.now() - started))
+      const detectedTerms = detectSiteTerms(text)
+      const message = toMessage(result, 'labour', 'text', undefined, {
+        durationMs,
+        detectedTerms: detectedTerms.length ? detectedTerms : undefined,
+      })
+      pushMessage(message)
+      markOnboarded()
+      setProcessingSide(null)
+      if (result.apiError) showToast(`AI unavailable: ${result.apiError} Guided phrase fallback used.`, 'warning')
+      else if (message.needsConfirmation) showToast('Did you mean one of these? Tap a picture card to confirm.', 'info')
+      else if (message.noMatch) showToast('No exact guided match. Tap a picture guide or add an AI key.', 'info')
+      if (!message.needsConfirmation && !message.noMatch) {
+        void speakMessage(message)
+      }
+    } catch {
+      if (!mountedRef.current || turnSeqRef.current !== turnId) return
+      setProcessingSide(null)
+      showToast('Could not translate the text. Please try again.', 'error')
+    }
+  }
+
+  const runWisprDemoBeat = async () => {
+    cancelActiveTalk()
+    stopSpeaking()
+    stopAlarm()
+    const runId = ++sampleRunRef.current
+    setSheet(null)
+    setMessages([])
+    setInterim(null)
+    setProcessingSide(null)
+    setWorkerLang(WISPR_DEMO_BEAT.sourceLang)
+    setLocalLang(WISPR_DEMO_BEAT.targetLang)
+    setDemo({
+      sampleId: 'wispr-beat',
+      title: WISPR_DEMO_BEAT.title,
+      side: 'labour',
+      current: 1,
+      total: 1,
+    })
+    setInterim({ side: 'labour', text: `Raw: "${WISPR_DEMO_BEAT.rawHeard}"` })
+    await wait(950)
+    if (!mountedRef.current || sampleRunRef.current !== runId) return
+    setInterim(null)
+
+    const result = offlineTranslate(
+      WISPR_DEMO_BEAT.cleanedTranscript,
+      WISPR_DEMO_BEAT.sourceLang,
+      WISPR_DEMO_BEAT.targetLang,
+    )
+    const message = toMessage(result, 'labour', 'voice', 'wispr', {
+      durationMs: WISPR_DEMO_BEAT.durationMs,
+      detectedTerms: WISPR_DEMO_BEAT.detectedTerms,
+      rawTranscript: WISPR_DEMO_BEAT.rawHeard,
+    })
+    pushMessage(message)
+    markOnboarded()
+    setDemo(null)
+    playConfirmTone()
+    void speakMessage(message)
+    showToast('Wispr Flow removed fillers & preserved ₹750 + 2h overtime + UPI.', 'success')
+  }
+
+  const runSample = async (sample: SampleConversation) => {
+    cancelActiveTalk()
+    stopSpeaking()
+    stopAlarm()
+    const runId = ++sampleRunRef.current
+    setSheet(null)
+    setMessages([])
+    setInterim(null)
+    setProcessingSide(null)
+    setMicError('')
+    setWorkerLang(sample.id === 'team-leader' ? 'bho' : 'hin')
+    setLocalLang(sample.localLang)
+    showToast(`Playing: ${sample.title}. Turn your sound on.`, 'info')
+
+    for (let index = 0; index < sample.turns.length; index += 1) {
+      if (!mountedRef.current || sampleRunRef.current !== runId) return
+      const turn = sample.turns[index]
+      const side = LANGUAGES[turn.from].side
+      const result = scenarioTranslation(turn.scenarioId, turn.from, turn.to)
+      if (side === 'labour') {
+        setWorkerLang(turn.from)
+        setLocalLang(turn.to)
+      } else {
+        setLocalLang(turn.from)
+        setWorkerLang(turn.to)
+      }
+      setDemo({
+        sampleId: sample.id,
+        title: sample.title,
+        side,
+        current: index + 1,
+        total: sample.turns.length,
+      })
+      setInterim({ side, text: result.sourceText })
+      await wait(1050)
+      if (!mountedRef.current || sampleRunRef.current !== runId) return
+      setInterim(null)
+      const message = toMessage(result, side, 'sample')
+      pushMessage(message)
+      await wait(180)
+      if (!mountedRef.current || sampleRunRef.current !== runId) return
+      await speakMessage(message)
+      if (!mountedRef.current || sampleRunRef.current !== runId) return
+      await wait(550)
+    }
+
+    if (!mountedRef.current || sampleRunRef.current !== runId) return
+    setDemo(null)
+    showToast('Sample complete. Tap Replay Audio on any card to hear it again.', 'success')
+  }
+
+  const handleSaveSettings = (next: ApiSettings) => {
+    setWisprBypassed(false)
+    setSettings(next)
+    saveSettings(next)
+    setSheet(null)
+    showToast(
+      next.wisprKey
+        ? 'Wispr Flow speech enabled. Hold the button and speak normally; the offline phrasebook stays as backup.'
+        : next.apiKey
+          ? 'AI translator enabled. Free-form speech will use your key; the offline phrasebook stays as backup.'
+          : 'Settings saved. Device speech and the offline phrasebook are ready — no key needed.',
+      'success',
+    )
+  }
+
+  const toggleFlip = () => {
+    if (talkRef.current || processingSide) {
+      showToast('Finish the current voice turn before flipping the table side.', 'info')
+      return
+    }
+    setFlipped((value) => !value)
+  }
+
+  useEffect(() => {
+    savePrefs({ workerLang, localLang, flipped, theme })
+  }, [workerLang, localLang, flipped, theme])
+
+  useEffect(() => {
+    saveMessages(messages)
+  }, [messages])
+
+  useEffect(() => {
+    setMountedModals((current) => {
+      const next = {
+        guides: current.guides || sheet === 'guides',
+        settings: current.settings || sheet === 'settings',
+        simulate: current.simulate || sheet === 'simulate',
+        shiftLog: current.shiftLog || sheet === 'shift-log',
+        emergency: current.emergency || emergencyOpen,
+        billboard: current.billboard || Boolean(billboardMessage),
+      }
+      if (
+        next.guides === current.guides &&
+        next.settings === current.settings &&
+        next.simulate === current.simulate &&
+        next.shiftLog === current.shiftLog &&
+        next.emergency === current.emergency &&
+        next.billboard === current.billboard
+      ) {
+        return current
+      }
+      return next
+    })
+  }, [sheet, emergencyOpen, billboardMessage])
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    const metaTheme = document.querySelector('meta[name="theme-color"]')
+    const bgHex = theme === 'dark' ? '#11100E' : '#F6F2E9'
+    if (metaTheme) metaTheme.setAttribute('content', bgHex)
+    if (nativeApp) {
+      void StatusBar.setStyle({ style: theme === 'dark' ? Style.Dark : Style.Light }).catch(() => undefined)
+      void StatusBar.setBackgroundColor({ color: bgHex }).catch(() => undefined)
+    }
+  }, [theme, nativeApp])
+
+  useEffect(() => {
+    const modalOpen = Boolean(sheet) || emergencyOpen || Boolean(billboardMessage)
+    document.body.classList.toggle('modal-open', modalOpen)
+    return () => document.body.classList.remove('modal-open')
+  }, [sheet, emergencyOpen, billboardMessage])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      sampleRunRef.current += 1
+      micRequestRef.current += 1
+      talkRef.current?.recognition.cancel()
+      talkRef.current?.recorder?.cancel()
+      talkRef.current?.wisprRecorder?.cancel()
+      stopMicrophone()
+      stopAlarm()
+      tts.stop()
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const params = new URLSearchParams(window.location.search)
+    if ((params.get('demo') === '1' || params.get('sample') === '1') && messages.length === 0) {
+      const turn1 = scenarioTranslation('scaffold-loose', 'bho', 'tam')
+      const turn2 = scenarioTranslation('pay-confirmed', 'tam', 'bho')
+      setMessages([toMessage(turn1, 'labour', 'sample'), toMessage(turn2, 'local', 'sample')])
+    }
+    // Run only once on mount for ?demo=1 preload.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  useEffect(() => {
+    if (nativeApp) return
+    void fetchServerCapabilities().then((caps) => {
+      if (!mountedRef.current) return
+      setServerCaps(caps)
+      tts.configure({ serverTts: caps.tts })
+    })
+  }, [nativeApp])
+
+  useEffect(() => {
+    if (!nativeApp) return
+    void SplashScreen.hide().catch(() => undefined)
+  }, [nativeApp])
+
+  useEffect(() => {
+    if (!nativeApp) return
+    let disposed = false
+    let handle: { remove: () => Promise<void> } | null = null
+    void CapacitorApp.addListener('backButton', () => {
+      if (billboardMessage) {
+        setBillboardMessage(null)
+        return
+      }
+      if (emergencyOpen) {
+        setEmergencyOpen(false)
+        return
+      }
+      if (sheet) {
+        setSheet(null)
+        return
+      }
+      if (talkRef.current) {
+        cancelActiveTalk()
+        return
+      }
+      if (demoRunning) {
+        stopDemo(false)
+        return
+      }
+      void CapacitorApp.exitApp()
+    }).then((listener) => {
+      if (disposed) void listener.remove()
+      else handle = listener
+    })
+    return () => {
+      disposed = true
+      if (handle) void handle.remove()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nativeApp, emergencyOpen, sheet, demoRunning, billboardMessage])
+
+  const talkDisabled = demoRunning || Boolean(processingSide) || emergencyOpen
+
+  const chatFeed = (
+    <ChatFeed
+      messages={messages}
+      workerLang={workerLang}
+      localLang={localLang}
+      interim={interim}
+      processingSide={processingSide}
+      speakingId={speakingId}
+      demoLabel={demo?.title ?? null}
+      demoTurn={demo ? { current: demo.current, total: demo.total } : null}
+      wisprReady={wisprReady}
+      aiReady={aiReady}
+      needsOnboarding={needsOnboarding}
+      onReplay={(message) => void speakMessage(message)}
+      onStopSpeech={stopSpeaking}
+      onFeedback={handleFeedback}
+      onClear={handleClearChat}
+      onOpenGuides={openGuides}
+      onOpenSettings={requestSettings}
+      onOpenSimulate={openSimulate}
+      onStopDemo={() => stopDemo()}
+      onQuickPhrase={handleGuidePick}
+      onSpeakWelcome={handleSpeakWelcome}
+      onShowBillboard={(message) => setBillboardMessage(message)}
+      onQuickReply={handleQuickReply}
+      onConfirmSuggestion={handleConfirmSuggestion}
+      onOpenShiftLog={() => {
+        dismissToast()
+        setSheet('shift-log')
+      }}
+    />
+  )
+
+  return (
+    <div className={`app-shell ${flipped ? 'table-mode' : 'handheld-mode'}`}>
+      <Header
+        demoRunning={demoRunning}
+        aiReady={aiReady}
+        wisprReady={wisprReady}
+        flipped={flipped}
+        workerLang={workerLang}
+        onToggleFlip={toggleFlip}
+        onSimulate={openSimulate}
+        onStopDemo={() => stopDemo()}
+        onGuides={openGuides}
+        onEmergency={openEmergency}
+        onSettings={openSettings}
+        onSettingsTap={requestSettings}
+      />
+
+      <main className="app-stage" aria-label="VaniSetu voice walkie-talkie">
+        {flipped ? (
+          <>
+            <div className="local-flip-wrap is-flipped">
+              <TalkZone
+                side="local"
+                lang={localLang}
+                targetLang={workerLang}
+                listening={listeningSide === 'local'}
+                processing={processingSide === 'local'}
+                disabled={talkDisabled}
+                demoActive={demoRunning && demo?.side === 'local'}
+                interim={listeningSide === 'local' ? interim?.text ?? '' : ''}
+                micError={micError}
+                wisprReady={wisprReady}
+                onLangChange={changeLocalLang}
+                onStart={() => void startTalk('local')}
+                onStop={() => void stopTalk()}
+              />
+            </div>
+            {chatFeed}
+            <TalkZone
+              side="labour"
+              lang={workerLang}
+              targetLang={localLang}
+              listening={listeningSide === 'labour'}
+              processing={processingSide === 'labour'}
+              disabled={talkDisabled}
+              demoActive={demoRunning && demo?.side === 'labour'}
+              interim={listeningSide === 'labour' ? interim?.text ?? '' : ''}
+              micError={micError}
+              wisprReady={wisprReady}
+              onLangChange={changeWorkerLang}
+              onStart={() => void startTalk('labour')}
+              onStop={() => void stopTalk()}
+            />
+          </>
+        ) : (
+          <>
+            {chatFeed}
+            <VoiceDock
+              workerLang={workerLang}
+              localLang={localLang}
+              listeningSide={listeningSide}
+              processingSide={processingSide}
+              demoSide={demo?.side ?? null}
+              interim={interim}
+              disabled={talkDisabled}
+              wisprReady={wisprReady}
+              onWorkerLangChange={changeWorkerLang}
+              onLocalLangChange={changeLocalLang}
+              onStart={(side) => void startTalk(side)}
+              onStop={() => void stopTalk()}
+            />
+          </>
+        )}
+      </main>
+
+      <Toast toast={toast} onClose={dismissToast} />
+
+      <Suspense fallback={null}>
+        {mountedModals.guides && (
+          <GuidesSheet
+            open={sheet === 'guides'}
+            workerLang={workerLang}
+            localLang={localLang}
+            onClose={() => setSheet(null)}
+            onPick={handleGuidePick}
+          />
+        )}
+
+        {mountedModals.settings && (
+          <SettingsDrawer
+            open={sheet === 'settings'}
+            settings={settings}
+            serverCaps={serverCaps}
+            theme={theme}
+            workerLang={workerLang}
+            localLang={localLang}
+            onClose={() => setSheet(null)}
+            onSave={handleSaveSettings}
+            onThemeChange={setTheme}
+            onTextTrial={handleTextTrial}
+            onClearChat={handleClearChat}
+          />
+        )}
+
+        {mountedModals.simulate && (
+          <SimulateModal
+            open={sheet === 'simulate'}
+            onClose={() => setSheet(null)}
+            onRun={(sample) => void runSample(sample)}
+            onRunWisprBeat={() => void runWisprDemoBeat()}
+          />
+        )}
+
+        {mountedModals.emergency && (
+          <EmergencyOverlay
+            open={emergencyOpen}
+            workerLang={workerLang}
+            localLang={localLang}
+            onClose={() => setEmergencyOpen(false)}
+            onLangChange={changeLocalLang}
+          />
+        )}
+
+        {mountedModals.billboard && (
+          <BillboardModal
+            message={billboardMessage}
+            speaking={Boolean(billboardMessage && billboardMessage.id === speakingId)}
+            onClose={() => setBillboardMessage(null)}
+            onReplay={(message) => void speakMessage(message)}
+          />
+        )}
+
+        {mountedModals.shiftLog && (
+          <ShiftLogModal
+            open={sheet === 'shift-log'}
+            messages={messages}
+            workerLang={workerLang}
+            onClose={() => setSheet(null)}
+            onNotify={showToast}
+          />
+        )}
+      </Suspense>
+    </div>
+  )
+}

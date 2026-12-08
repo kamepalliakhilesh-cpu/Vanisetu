@@ -1,0 +1,436 @@
+/* ------------------------------------------------------------------ */
+/* Floating Wispr-style Voice Dock, Language Popover & Table Mode     */
+/* ------------------------------------------------------------------ */
+
+.voice-dock-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  z-index: 30;
+}
+
+.voice-dock {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 26px;
+  background: var(--capsule-bg);
+  color: var(--capsule-ink);
+  box-shadow: var(--shadow-float);
+}
+
+/* Language bridge bar inside the floating capsule ------------------ */
+
+.dock-bridge-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 4px;
+}
+
+.lang-chip-wrap {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+}
+
+.lang-chip-wrap.is-local {
+  justify-content: flex-end;
+}
+
+.lang-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 999px;
+  background: var(--capsule-surface);
+  color: var(--capsule-ink);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 0.15s var(--ease), border-color 0.15s var(--ease);
+}
+
+.lang-trigger:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lang-trigger:disabled {
+  opacity: 0.55;
+}
+
+.lang-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.lang-dot.is-labour {
+  background: var(--worker-fill);
+}
+
+.lang-dot.is-local {
+  background: var(--local-fill);
+}
+
+.lang-trigger-native {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lang-trigger-role {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--capsule-muted);
+}
+
+.bridge-arrow {
+  flex: none;
+  color: var(--capsule-muted);
+}
+
+/* Live Status Strip inside dock when listening/processing/demo ----- */
+
+.dock-live-strip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  padding: 0 8px;
+}
+
+.dock-live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.dock-live-dot.is-labour {
+  background: var(--worker-fill);
+}
+
+.dock-live-dot.is-local {
+  background: var(--local-fill);
+}
+
+.dock-live-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--capsule-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-live-timer {
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--capsule-muted);
+}
+
+/* Language picker popover ------------------------------------------ */
+
+.lang-popover {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  z-index: 60;
+  width: min(260px, 84vw);
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-float);
+}
+
+.lang-popover.align-left {
+  left: 0;
+}
+
+.lang-popover.align-right {
+  right: 0;
+}
+
+.lang-popover.drop-down {
+  bottom: auto;
+  top: calc(100% + 8px);
+}
+
+.lang-popover-head {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.lang-popover-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.lang-pill {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  color: var(--ink);
+  text-align: left;
+  overflow: hidden;
+  transition: background-color 0.14s var(--ease);
+}
+
+.lang-pill:hover {
+  background: var(--surface-raised);
+}
+
+.lang-pill-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 11px;
+  z-index: 0;
+}
+
+.lang-popover.side-labour .lang-pill-bg {
+  background: var(--worker-fill);
+}
+
+.lang-popover.side-local .lang-pill-bg {
+  background: var(--local-fill);
+}
+
+.lang-popover.side-labour .lang-pill.is-selected {
+  color: var(--worker-ink);
+}
+
+.lang-popover.side-local .lang-pill.is-selected {
+  color: var(--local-ink);
+}
+
+.lang-pill-content {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.lang-native {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lang-english {
+  font-size: 12px;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+/* Twin Hold-to-Talk Capsules --------------------------------------- */
+
+.dock-buttons-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.talk-slot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  transition:
+    flex-grow 0.28s var(--ease),
+    opacity 0.2s var(--ease);
+}
+
+.talk-slot.is-expanded {
+  flex: 1 1 100%;
+}
+
+.talk-slot.is-collapsed {
+  flex: 0 0 0px;
+  width: 0;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.talk-button-wrap {
+  position: relative;
+  width: 100%;
+  display: flex;
+}
+
+.talk-halo {
+  position: absolute;
+  inset: -3px;
+  border-radius: 20px;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.zone-labour .talk-halo {
+  background: var(--worker-fill);
+}
+
+.zone-local .talk-halo {
+  background: var(--local-fill);
+}
+
+.talk-button {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  min-height: 60px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  overflow: hidden;
+  transition: filter 0.16s var(--ease), opacity 0.16s var(--ease);
+}
+
+.zone-labour .talk-button {
+  background: var(--worker-fill);
+  color: var(--worker-ink);
+}
+
+.zone-local .talk-button {
+  background: var(--local-fill);
+  color: var(--local-ink);
+}
+
+.talk-button:disabled {
+  filter: saturate(0.45) opacity(0.58);
+}
+
+.talk-button-inner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  pointer-events: none;
+}
+
+.talk-button-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  line-height: 1.18;
+  text-align: left;
+}
+
+.talk-button-copy.is-compact {
+  flex: none;
+}
+
+.talk-button-title {
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.talk-button-sub {
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+.talk-button-wave {
+  flex: 1 1 auto;
+  min-width: 80px;
+  height: 36px;
+}
+
+.talk-button-release {
+  flex: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.16);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Face-to-Face Table Mode ------------------------------------------ */
+
+.local-flip-wrap {
+  flex: 0 0 auto;
+  min-height: 0;
+  border-radius: 22px;
+  overflow: visible;
+  transform-origin: 50% 50%;
+  transition: transform 0.52s var(--ease);
+  will-change: transform;
+  z-index: 30;
+}
+
+.local-flip-wrap.is-flipped {
+  transform: rotate(180deg);
+}
+
+.talk-zone.is-standalone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 22px;
+  background: var(--capsule-bg);
+  color: var(--capsule-ink);
+  box-shadow: var(--shadow-float);
+}
+
+.zone-standalone-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.zone-standalone-row .talk-button-wrap {
+  flex: 1 1 0;
+}
+
+.zone-standalone-wave {
+  flex: 0 0 88px;
+  height: 38px;
+}

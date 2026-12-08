@@ -1,0 +1,137 @@
+/* ------------------------------------------------------------------ */
+/* Responsive tuning across 320px–desktop viewports                   */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 640px) {
+  .mode-chip,
+  .brand-hindi,
+  .guides-btn .header-btn-label {
+    display: none;
+  }
+
+  .guides-btn {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 420px) {
+  .app-header {
+    padding-left: calc(10px + var(--inset-left));
+    padding-right: calc(10px + var(--inset-right));
+  }
+
+  .app-stage {
+    padding: 0 calc(10px + var(--inset-right)) calc(10px + var(--inset-bottom))
+      calc(10px + var(--inset-left));
+  }
+
+  .header-actions {
+    gap: 4px;
+  }
+
+  .brand {
+    gap: 7px;
+  }
+
+  .brand-logo {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+  }
+
+  .brand-name {
+    font-size: 14px;
+  }
+
+  .header-btn {
+    height: 34px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .icon-only-btn,
+  .guides-btn {
+    width: 34px;
+    padding: 0;
+  }
+
+  .lang-trigger-role {
+    display: none;
+  }
+
+  .lang-trigger {
+    padding: 0 10px;
+    font-size: 12px;
+  }
+
+  .talk-button {
+    min-height: 56px;
+    padding: 0 10px;
+  }
+
+  .talk-button-title {
+    font-size: 13px;
+  }
+
+  .show-card-btn span {
+    display: none;
+  }
+
+  .show-card-btn {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+@media (max-width: 350px) {
+  .simulate-btn .header-btn-label {
+    display: none;
+  }
+
+  .simulate-btn {
+    width: 36px;
+    padding: 0;
+  }
+}
+
+@media (max-height: 680px) {
+  .chat-empty {
+    gap: 12px;
+    padding: 8px;
+  }
+
+  .empty-wave-hero {
+    height: 44px;
+  }
+
+  .empty-copy h3 {
+    font-size: 20px;
+  }
+
+  .mini-action {
+    height: 34px;
+    padding: 0 12px;
+    font-size: 12px;
+  }
+
+  .voice-dock {
+    padding: 8px 10px 10px;
+    gap: 8px;
+  }
+
+  .talk-button {
+    min-height: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .processing-spinner {
+    animation-duration: 3s;
+  }
+
+  .local-flip-wrap,
+  .talk-slot {
+    transition-duration: 0.05s;
+  }
+}
