@@ -187,7 +187,7 @@ class SpeechEngine {
         audio.onplay = () => options.onStart?.()
         audio.onended = () => finish(true)
         audio.onerror = () => finish(false)
-        this.timer = window.setTimeout(() => finish(true), 25000)
+        this.timer = window.setTimeout(() => finish(false), 25000)
         void audio.play().catch(() => finish(false))
       })
     } catch {
@@ -267,8 +267,9 @@ class SpeechEngine {
 
     return new Promise<boolean>((resolve) => {
       let resolved = false
+      let started = false
       let startTimer: number | null = null
-      const finish = () => {
+      const finish = (ok: boolean) => {
         if (resolved) return
         resolved = true
         if (this.timer) window.clearTimeout(this.timer)
@@ -277,36 +278,37 @@ class SpeechEngine {
         this.current = null
         this.finishCurrent = null
         options.onEnd?.()
-        resolve(true)
+        resolve(ok)
       }
-      this.finishCurrent = finish
+      this.finishCurrent = () => finish(false)
 
       utterance.onstart = () => {
+        started = true
         if (startTimer) window.clearTimeout(startTimer)
         startTimer = null
         options.onStart?.()
       }
-      utterance.onend = finish
-      utterance.onerror = finish
+      utterance.onend = () => finish(started)
+      utterance.onerror = () => finish(false)
       // Some mobile browsers never fire onend for a cancelled or silent utterance.
       const estimated = Math.min(22000, Math.max(2400, text.length * 110))
-      this.timer = window.setTimeout(finish, estimated)
-      // If the browser silently blocks speech, do not leave the demo waiting.
+      this.timer = window.setTimeout(() => finish(false), estimated)
+      // If the browser silently blocks speech, do not pretend it spoke.
       startTimer = window.setTimeout(() => {
-        if (resolved) return
+        if (resolved || started) return
         try {
           window.speechSynthesis.cancel()
         } catch {
           // Ignore.
         }
-        finish()
+        finish(false)
       }, 4200)
 
       try {
         window.speechSynthesis.resume()
         window.speechSynthesis.speak(utterance)
       } catch {
-        finish()
+        finish(false)
       }
     })
   }

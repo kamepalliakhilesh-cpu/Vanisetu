@@ -62,7 +62,7 @@ export function LanguagePicker({
         disabled={disabled}
         aria-expanded={open}
         aria-haspopup="listbox"
-        aria-label={`${roleLabel} language: ${current.name}. Tap to change.`}
+        aria-label={`${roleLabel} language: ${current.native} (${current.name}). Tap to change.`}
         onClick={() => {
           void hapticTap('light')
           onToggleOpen()

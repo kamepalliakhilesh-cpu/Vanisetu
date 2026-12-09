@@ -207,6 +207,11 @@ export default function App() {
     if (!ok && speakingRef.current === message.id) {
       speakingRef.current = null
       setSpeakingId(null)
+      const target = LANGUAGES[message.targetLang]
+      showToast(
+        `Could not play ${target.name} audio. Install a ${target.name} voice or enable cloud TTS on the server.`,
+        'warning',
+      )
     }
     return ok
   }
@@ -243,6 +248,7 @@ export default function App() {
     icon: result.icon,
     createdAt: Date.now(),
     needsConfirmation: result.needsConfirmation,
+    entityWarning: result.entityWarning,
     suggestedScenarioIds: result.suggestedScenarioIds,
     noMatch:
       result.engine === 'offline' &&
@@ -255,7 +261,7 @@ export default function App() {
 
   const buildHistory = (): ConversationTurn[] =>
     messages
-      .filter((item) => item.origin !== 'sample' && !item.noMatch)
+      .filter((item) => item.origin !== 'sample' && item.origin !== 'preview' && !item.noMatch)
       .slice(-6)
       .map((item) => ({
         role: item.side,
@@ -511,8 +517,10 @@ export default function App() {
         showToast('Did you mean one of these? Tap a picture card to confirm & speak.', 'info')
       } else if (message.noMatch) {
         showToast('No exact guided match — tap Picture Guides or add an AI key for free-form speech.', 'info')
+      } else if (message.entityWarning) {
+        showToast(message.entityWarning, 'warning')
       }
-      if (!message.needsConfirmation && !message.noMatch) {
+      if (!message.needsConfirmation && !message.noMatch && !message.entityWarning) {
         void speakMessage(message)
       }
     } catch {
@@ -679,7 +687,8 @@ export default function App() {
       if (result.apiError) showToast(`AI unavailable: ${result.apiError} Guided phrase fallback used.`, 'warning')
       else if (message.needsConfirmation) showToast('Did you mean one of these? Tap a picture card to confirm.', 'info')
       else if (message.noMatch) showToast('No exact guided match. Tap a picture guide or add an AI key.', 'info')
-      if (!message.needsConfirmation && !message.noMatch) {
+      else if (message.entityWarning) showToast(message.entityWarning, 'warning')
+      if (!message.needsConfirmation && !message.noMatch && !message.entityWarning) {
         void speakMessage(message)
       }
     } catch {
@@ -712,22 +721,31 @@ export default function App() {
     if (!mountedRef.current || sampleRunRef.current !== runId) return
     setInterim(null)
 
-    const result = offlineTranslate(
+    const matched = offlineTranslate(
       WISPR_DEMO_BEAT.cleanedTranscript,
       WISPR_DEMO_BEAT.sourceLang,
       WISPR_DEMO_BEAT.targetLang,
     )
-    const message = toMessage(result, 'labour', 'voice', 'wispr', {
-      durationMs: WISPR_DEMO_BEAT.durationMs,
-      detectedTerms: WISPR_DEMO_BEAT.detectedTerms,
-      rawTranscript: WISPR_DEMO_BEAT.rawHeard,
-    })
+    const result =
+      matched.matchedScenarioId === 'pay-wage-ot-upi'
+        ? matched
+        : scenarioTranslation('pay-wage-ot-upi', WISPR_DEMO_BEAT.sourceLang, WISPR_DEMO_BEAT.targetLang)
+    const message = toMessage(
+      { ...result, sourceText: WISPR_DEMO_BEAT.cleanedTranscript },
+      'labour',
+      'preview',
+      undefined,
+      {
+        detectedTerms: WISPR_DEMO_BEAT.detectedTerms,
+        rawTranscript: WISPR_DEMO_BEAT.rawHeard,
+      },
+    )
     pushMessage(message)
     markOnboarded()
     setDemo(null)
     playConfirmTone()
     void speakMessage(message)
-    showToast('Wispr Flow removed fillers & preserved ₹750 + 2h overtime + UPI.', 'success')
+    showToast('Scripted preview. Use hold-to-talk for a live Wispr Flow turn.', 'info')
   }
 
   const runSample = async (sample: SampleConversation) => {

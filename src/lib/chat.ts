@@ -1,7 +1,7 @@
 import type { LangCode, Side } from '../data/languages'
 import type { GuideCategory, GuideIcon } from '../data/scenarioTypes'
 
-export type MessageOrigin = 'voice' | 'guide' | 'sample' | 'text' | 'reply'
+export type MessageOrigin = 'voice' | 'guide' | 'sample' | 'text' | 'reply' | 'preview'
 
 export type SpeechEngine = 'wispr' | 'whisper' | 'device'
 
@@ -37,6 +37,7 @@ export interface ChatMessage {
   createdAt: number
   feedback?: 'up' | 'down'
   needsConfirmation?: boolean
+  entityWarning?: string
   suggestedScenarioIds?: string[]
   noMatch?: boolean
   apiError?: string

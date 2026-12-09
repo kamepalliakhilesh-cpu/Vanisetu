@@ -627,6 +627,21 @@
   color: var(--worker);
 }
 
+.card-preview-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.origin-preview {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--surface-raised);
+  color: var(--ink-soft);
+  border: 1px dashed var(--line);
+}
+
 .card-footer {
   display: flex;
   align-items: center;

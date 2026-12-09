@@ -195,7 +195,7 @@ export function ChatFeed({
               <button
                 type="button"
                 className={`mini-action is-voice-guide ${needsOnboarding ? 'is-onboarding-pulse' : ''}`}
-                aria-label="Hear voice guide"
+                aria-label={`Hear voice guide — ${ui.listenGuide}`}
                 onClick={() => {
                   void hapticTap('light')
                   onSpeakWelcome()
@@ -328,7 +328,9 @@ function ChatCard({
   const source = LANGUAGES[message.sourceLang]
   const target = LANGUAGES[message.targetLang]
   const originLabel =
-    message.origin === 'sample'
+    message.origin === 'preview'
+      ? 'Scripted preview'
+      : message.origin === 'sample'
       ? 'Sample'
       : message.origin === 'guide'
         ? 'Guide'
@@ -401,9 +403,13 @@ function ChatCard({
 
       {message.rawTranscript && (
         <div className="raw-diff-line">
-          <span className="raw-diff-tag">Raw fillers</span>
+          <span className="raw-diff-tag">{message.origin === 'preview' ? 'Scripted raw' : 'Raw fillers'}</span>
           <del>{message.rawTranscript}</del>
         </div>
+      )}
+
+      {message.origin === 'preview' && (
+        <p className="card-preview-note">Scripted example — not a live Wispr recording.</p>
       )}
 
       <p className="said-text" lang={source.code}>
@@ -496,6 +502,16 @@ function ChatCard({
         <div className="card-warning">
           <TriangleAlert size={14} />
           <span>Not sure this matched cleanly.</span>
+          <button type="button" onClick={onOpenGuides}>
+            Use a guide
+          </button>
+        </div>
+      )}
+
+      {message.entityWarning && (
+        <div className="card-warning">
+          <TriangleAlert size={14} />
+          <span>{message.entityWarning}</span>
           <button type="button" onClick={onOpenGuides}>
             Use a guide
           </button>

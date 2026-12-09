@@ -117,7 +117,7 @@ export function TalkButton({
       <m.button
         type="button"
         className={`talk-button ${listening ? 'is-active' : ''}`}
-        aria-label={`Hold to talk in ${language.name}. Release to translate into ${target.name}.`}
+        aria-label={`${language.native} — ${roleLabel} · ${language.holdHint}. Hold to talk in ${language.name}. Release to translate into ${target.name}.`}
         aria-pressed={listening}
         disabled={disabled || processing || demoActive}
         onPointerDown={handlePointerDown}

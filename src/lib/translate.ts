@@ -35,6 +35,7 @@ export interface TranslationResult {
   needsConfirmation?: boolean
   suggestedScenarioIds?: string[]
   apiError?: string
+  entityWarning?: string
 }
 
 export const OFFLINE_CONFIDENT_THRESHOLD = 0.58
@@ -85,6 +86,11 @@ const SLOT_RULES: Record<string, SlotRule> = {
     defaultNumber: '500',
     textPattern: /पाँच सौ|पांच सौ|500|৫০০|ஐநூறு|ಐನೂರು|അഞ്ഞൂറ്|पाचशे|પાંચસો/g,
     phonPattern: /paanch sau|paansho|ainooru|anjooru|paachshe|paanso/gi,
+  },
+  'pay-wage-ot-upi': {
+    defaultNumber: '750',
+    textPattern: /750/g,
+    phonPattern: /saat sau pachaas|saat sau pachas|saat sau pachaasa/gi,
   },
   'advance-request': {
     defaultNumber: '1000',
@@ -367,7 +373,9 @@ export function offlineTranslate(
     }
   }
 
-  const secondary = findCompoundClauseMatch(cleanText, scenario.id, sourceLang)
+  // This scenario already carries the wage + overtime + UPI instruction as one
+  // unit. Splitting it on "और" would append a second, generic wage sentence.
+  const secondary = scenario.id === 'pay-wage-ot-upi' ? null : findCompoundClauseMatch(cleanText, scenario.id, sourceLang)
   if (secondary) {
     const secScenario = SCENARIO_BY_ID[secondary.scenarioId]
     const secPhrase = secScenario?.phrases[targetLang]
@@ -488,6 +496,27 @@ function parseAiEntities(raw: unknown): FieldEntities | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
+const UPI_PATTERN = /\bupi\b|यूपीआई|यूपीआय|ಯುಪಿಐ|യുപിഐ|யூபிஐ|ইউপিআই|ୟୁପିଆଇ|યુપીઆઈ/iu
+
+/**
+ * AI translations occasionally sound fluent while dropping the number or
+ * payment channel that makes the sentence actionable. Never auto-speak a
+ * pay/health translation that lost one of those details.
+ */
+function missingCriticalDetails(sourceText: string, translatedText: string): string[] {
+  const source = extractFieldEntities(sourceText)
+  if (!source) return []
+  const target = extractFieldEntities(translatedText) ?? {}
+  const missing: string[] = []
+  if (source.amountInr && target.amountInr !== source.amountInr) missing.push(`₹${source.amountInr}`)
+  if (source.overtimeHours && target.overtimeHours !== source.overtimeHours) {
+    missing.push(`${source.overtimeHours}h overtime`)
+  }
+  if (source.leaveDays && target.leaveDays !== source.leaveDays) missing.push(`${source.leaveDays} leave day(s)`)
+  if (UPI_PATTERN.test(sourceText) && !UPI_PATTERN.test(translatedText)) missing.push('UPI')
+  return missing
+}
+
 export async function aiTranslate(
   text: string,
   sourceLang: LangCode,
@@ -601,6 +630,7 @@ export async function aiTranslate(
   const entities = mergeEntities(aiEntities, deterministic)
   const category = entities?.category ?? scenario?.category
   const title = entities?.topic ?? scenario?.title
+  const missing = missingCriticalDetails(text, parsed.translation)
 
   return {
     sourceText: text.trim(),
@@ -615,6 +645,9 @@ export async function aiTranslate(
     category,
     icon: scenario?.icon,
     entities,
+    entityWarning: missing.length
+      ? `Critical detail missing from the AI translation: ${missing.join(', ')}. Confirm before speaking.`
+      : undefined,
   }
 }
 

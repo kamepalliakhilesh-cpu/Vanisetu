@@ -12,7 +12,7 @@ Hold one button and speak in **Bhojpuri, Hindi, Odia, or Bengali** — the other
 [![Scenarios](https://img.shields.io/badge/Offline%20Scenarios-40%20Built--In%20(31%20Guides)-0f766e?style=flat-square)](#-interactive-field-scenario-catalog)
 [![Wispr Flow](https://img.shields.io/badge/Speech%20AI-Wispr%20Flow%20%2B%20Device%20Fallback-171512?style=flat-square)](#-architecture--resilience-pipeline)
 [![Android](https://img.shields.io/badge/Mobile-Capacitor%208%20Android-34d399?style=flat-square)](#-launch--build-paths)
-[![Playwright](https://img.shields.io/badge/Checks-155%20Passing-15803d?style=flat-square)](#-verification--test-suite)
+[![Playwright](https://img.shields.io/badge/Checks-159%20Passing-15803d?style=flat-square)](#-verification--test-suite)
 
 [Architecture](#-architecture--resilience-pipeline) ·
 [Feature Explorer](#-interactive-feature-explorer) ·
@@ -116,7 +116,7 @@ Click any module below to inspect how it works and jump straight to its implemen
 
 - Records mono 16 kHz PCM WAV via an off-thread `AudioWorkletNode` (with `ScriptProcessorNode` and `MediaRecorder` + `OfflineAudioContext` fallbacks) in [wispr.ts](src/lib/wispr.ts) and [wav.ts](src/lib/wav.ts), preventing UI frame drops on budget Android devices.
 - Sends a 21-term `SITE_DICTIONARY` (`VaniSetu`, `mistri`, `thekedar`, `mazdoor`, `dihadi`, `overtime`, `helmet`, `gloves`, `harness`, `scaffold`, `ration`, `paisa`, `salary`, `UPI`, `account`, `haspataal`, `hospital`, `ambulance`, `dawai`, `bukhar`, `paracetamol`), auto-retries Odia via Wispr auto-detect if rejected, and auto-downgrades to Whisper or Device speech on transient outages.
-- Highlights **`Wispr Flow cleaned`** raw-vs-polished diff comparison (including a built-in **15s Wispr Hero Beat** inside **Demo**), detected Bharat domain terms (`Site terms`), structured pay/OT/urgency pills, and turn latency directly on the card metadata ([ChatFeed.tsx](src/components/ChatFeed.tsx)).
+- Live turns highlight **`Wispr Flow cleaned`** only when the Wispr API actually returned the transcript. The **Demo** menu also includes a clearly labelled **scripted Wispr preview** for noisy rooms; it shows the intended raw-vs-cleaned diff and a “not a live Wispr recording” note. Cards also show detected Bharat domain terms (`Site terms`), structured pay/OT/urgency pills, and real turn latency ([ChatFeed.tsx](src/components/ChatFeed.tsx)).
 
 </details>
 
@@ -281,10 +281,10 @@ For Round 3 judge verification, open the app with **`?demo=1`** to preload a sam
 
 ### Submission Proof Checklist *(Populate Live Artifacts Before Finale)*
 
-- [ ] **Wispr Flow Word-Count Screenshot**: `[Attach Wispr Flow desktop/mobile word-count screenshot here]`
-- [ ] **90-Second Phone-Shot Demo + Build Video**: `[Add 90s captioned demo video URL + build clip URL here]`
+- [ ] **Wispr Flow Word-Count Screenshot**: attach a real screenshot from your own Wispr Flow account. Do not claim or imply a word count until the image is stored in `submission/`.
+- [ ] **90-Second Phone-Shot Demo + Build Video**: attach a real recorded video URL. Do not present a planned video as recorded.
 - [ ] **Three Dictated Wispr Flow Build/Test Prompts**:
-  1. **Prompt 1 (Worksite Wage + Overtime):** *"अरे भाई, uhh, matlab aaj ki dihadi, umm, 750 rupaye aur do ghante overtime UPI pe bhejna, theek hai?"* → Expected: **`Wispr Flow cleaned`** badge, fillers removed, **`₹750`** + **`2h OT`** pills, spoken Tamil translation.
+  1. **Prompt 1 (Worksite Wage + Overtime):** *"अरे भाई, uhh, matlab aaj ki dihadi, umm, 750 rupaye aur do ghante overtime UPI pe bhejna, theek hai?"* → Live hold-to-talk expected: **`Wispr Flow cleaned`** badge, fillers removed, **`₹750`** + **`2h OT`** pills, spoken Tamil translation. If using the Demo menu preview, the card is labelled **`Scripted preview`** and must not be presented as a live Wispr call.
   2. **Prompt 2 (Scaffold Safety Urgent):** *"ए भैया, मचान ढीला बा आ हेलमेट नइखे, ऊपर चढ़े में डर लागता!"* → Expected: High-urgency `Work & Safety` card in Tamil + large high-contrast **Show** Billboard.
   3. **Prompt 3 (Chitchat Guardrail):** *"आज मौसम बहुत अच्छा है, चाय पीते हैं"* → Expected: Silent no-match card (never auto-speaks guessed safety or medical advice).
 
@@ -311,7 +311,7 @@ npm test
 
 | Suite | Checks | What It Verifies |
 | :--- | :---: | :--- |
-| [tests/smoke.mjs](tests/smoke.mjs) | **116** | Responsive layouts (`390×844`, `360×640`, `1280×900`), native-script empty state & hold hints, Caregiver lock (`780ms` / toast `Open`), spoken welcome guide, table-top flip, both 6-turn sample conversations, guide audio previews, feedback & replay, Emergency SOS (`108`/`112` & Kannada TTS), Gemini preset, explicit `Guided only` chip, multi-turn AI history & entity pills, localized quick replies, reload persistence, fullscreen Billboard, Shift Ledger spoken summary & WhatsApp share, spoken Hindi number words (`750`), compound intents, Hinglish urgent matching, `"Did you mean?"` guard (silent no-auto-speak), chitchat rejection, 15s Wispr Hero Beat, `?demo=1` preload, two-way PTT, and in-flight cancellation |
+| [tests/smoke.mjs](tests/smoke.mjs) | **120** | Responsive layouts (`390×844`, `360×640`, `1280×900`), native-script empty state & hold hints, Caregiver lock (`780ms` / toast `Open`), spoken welcome guide, table-top flip, both 6-turn sample conversations, guide audio previews, feedback & replay, Emergency SOS (`108`/`112` & Kannada TTS), Gemini preset, explicit `Guided only` chip, multi-turn AI history & entity pills, localized quick replies, reload persistence, fullscreen Billboard, Shift Ledger spoken summary & WhatsApp share, spoken Hindi number words (`750`), compound intents, Hinglish urgent matching, `"Did you mean?"` guard (silent no-auto-speak), chitchat rejection, honestly labelled scripted Wispr preview, `?demo=1` preload, two-way PTT, and in-flight cancellation |
 | [tests/wispr.mjs](tests/wispr.mjs) | **24** | Wispr key persistence, `POST` request shape (`Bearer` auth, language mapping, 16 kHz `RIFF` WAV, `VaniSetu` app context), exclusive mic ownership (`__recognitionStarts === 0`), Bharat code-switched `Site terms` pills, latency badge, Tamil TTS output, 401 rejected-key handling, Odia auto-detect retry, and transient outage auto-downgrade to Device speech |
 | [tests/proxy.mjs](tests/proxy.mjs) | **15** | `/api/health`, `/api/wispr`, `/api/translate`, `/api/whisper`, and `/api/tts` proxy routes, server-key injection, conversation history & entity forwarding, CORS header bypass (`x-wispr-key`), `503`/`400`/`404` handling, SPA static routing, and `30 req/min/IP` rate limiter |
 
@@ -322,7 +322,7 @@ npm test
 - [x] `localStorage` conversation persistence + structured Shift Ledger (spoken readout & WhatsApp share) + lazy-loaded modal code-splitting (`~46 kB` gzip main chunk)
 - [x] Localized native-script UI cues, Caregiver lock on Settings, `?demo=1` preload, guide audio previews, and 1-tap quick replies across all 9 Indian languages
 - [x] Capacitor 8 Android shell configured for `ai.vanisetu.app` / `VaniSetu` and synced via `npm run android:sync`
-- [x] 155 / 155 automated checks passing (`smoke.mjs` + `wispr.mjs` + `proxy.mjs`)
+- [x] 159 / 159 automated checks passing (`smoke.mjs` + `wispr.mjs` + `proxy.mjs`)
 - [ ] Add `WISPR_API_KEY` (server) or `VITE_WISPR_API_KEY` (`.env.local` for APK), complete the 20-sentence live benchmark table, and attach your Flow screenshot + 90s demo video before Round 3 presentation
 
 ---
@@ -372,7 +372,7 @@ vanisetu/
 │       └── storage.ts           Env defaults & localStorage persistence
 ├── tests/
 │   ├── chrome.mjs               Cross-platform browser finder + speech synthesis/recognition stubs
-│   ├── smoke.mjs                116 E2E browser checks
+│   ├── smoke.mjs                120 E2E browser checks
 │   ├── wispr.mjs                24 Wispr Flow API, Odia retry & outage fallback checks
 │   └── proxy.mjs                15 server proxy (/api/*) & rate-limiter checks
 ├── submission/

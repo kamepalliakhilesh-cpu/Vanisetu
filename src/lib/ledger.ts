@@ -52,6 +52,12 @@ export function normalizeSpokenNumbers(value: string): string {
   for (const [pattern, digit] of SPOKEN_UNITS) {
     out = out.replace(pattern, digit)
   }
+  // Hinglish "do ghante" / "two hours" / "do din" are common in dictation.
+  // Only convert when a time or leave unit follows, so English "do" is safe.
+  out = out.replace(
+    /\b(?:do|two)\b(?=\s*(?:ghant[ae]?|hours?|hrs?|hr|din|days?|दिन|घंट|तास|மணி|ಗಂಟೆ|മണിക്കൂർ))/giu,
+    '2',
+  )
   return out.replace(/\s+/g, ' ').trim()
 }
 

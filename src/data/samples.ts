@@ -24,17 +24,15 @@ export interface WisprDemoBeat {
   sourceLang: LangCode
   targetLang: LangCode
   detectedTerms: string[]
-  durationMs: number
 }
 
 export const WISPR_DEMO_BEAT: WisprDemoBeat = {
-  title: '15s Wispr Hero Beat — Messy Hinglish → Tamil',
+  title: 'Wispr hero preview — Messy Hinglish → Tamil',
   rawHeard: 'अरे भाई, uhh, matlab aaj ki dihadi, umm, 750 rupaye aur do ghante overtime UPI pe bhejna, theek hai?',
   cleanedTranscript: 'आज की दिहाड़ी 750 रुपये और 2 घंटे ओवरटाइम UPI में भेज दो',
   sourceLang: 'bho',
   targetLang: 'tam',
   detectedTerms: ['dihadi', 'overtime', 'UPI'],
-  durationMs: 420,
 }
 
 export const SAMPLE_CONVERSATIONS: SampleConversation[] = [

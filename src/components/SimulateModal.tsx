@@ -70,18 +70,19 @@ export function SimulateModal({ open, onClose, onRun, onRunWisprBeat }: Simulate
               void hapticTap('medium')
               onRunWisprBeat()
             }}
-            aria-label="Play 15-second Wispr Flow hero demo"
+            aria-label="Play scripted Wispr preview (not a live API call)"
             whileTap={{ scale: 0.985 }}
             transition={SPRING_TACTILE}
           >
             <span className="wispr-beat-badge">
               <Sparkles size={13} />
-              15s Wispr Hero Beat
+              Scripted Wispr preview
             </span>
             <strong>{WISPR_DEMO_BEAT.title}</strong>
             <span className="wispr-beat-preview">
               <del>“{WISPR_DEMO_BEAT.rawHeard.slice(0, 62)}…”</del> → “{WISPR_DEMO_BEAT.cleanedTranscript}”
             </span>
+            <span className="wispr-beat-preview">Uses a written example. Hold the talk button for a live Wispr turn.</span>
           </m.button>
         )}
 

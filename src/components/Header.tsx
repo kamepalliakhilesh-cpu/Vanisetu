@@ -97,7 +97,7 @@ export function Header({
           className={`header-btn simulate-btn ${demoRunning ? 'is-running' : ''}`}
           onClick={demoRunning ? onStopDemo : onSimulate}
           title={demoRunning ? 'Stop sample conversation' : 'Simulate Sample Conversation'}
-          aria-label={demoRunning ? 'Stop sample conversation' : 'Simulate Sample Conversation'}
+          aria-label={demoRunning ? 'Stop — Stop sample conversation' : 'Demo — Simulate Sample Conversation'}
         >
           {demoRunning ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
           <span className="header-btn-label">{demoRunning ? 'Stop' : 'Demo'}</span>
@@ -108,7 +108,7 @@ export function Header({
           className="header-btn guides-btn"
           onClick={onGuides}
           title="Open picture guides"
-          aria-label="Open picture guides"
+          aria-label="Guides — Open picture guides"
         >
           <BookOpen size={16} />
           <span className="header-btn-label">Guides</span>
@@ -133,7 +133,7 @@ export function Header({
           className="header-btn emergency-btn"
           onClick={onEmergency}
           title="Emergency mode — urgent help"
-          aria-label="Open Emergency Mode"
+          aria-label="SOS — Open Emergency Mode"
         >
           <Siren size={16} />
           <span>SOS</span>

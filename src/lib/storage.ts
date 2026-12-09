@@ -118,7 +118,9 @@ export function loadMessages(): ChatMessage[] {
 }
 
 export function saveMessages(messages: ChatMessage[]): void {
-  const persistent = messages.filter((message) => message.origin !== 'sample').slice(-50)
+  const persistent = messages
+    .filter((message) => message.origin !== 'sample' && message.origin !== 'preview')
+    .slice(-50)
   writeJson(MESSAGES_KEY, persistent)
 }
 
