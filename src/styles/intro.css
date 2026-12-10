@@ -1,0 +1,524 @@
+/* Full-screen animated VaniSetu intro stage ------------------------ */
+
+@keyframes micBounceSettle {
+  0% { opacity: 0; transform: translateY(-180px) scale(0.8) rotate(-8deg); }
+  15% { opacity: 1; transform: translateY(20px) scaleX(1.08) scaleY(0.91) rotate(0deg); }
+  32% { transform: translateY(-84px) scale(0.95) rotate(6deg); }
+  48% { transform: translateY(10px) scaleX(1.05) scaleY(0.95) rotate(0deg); }
+  64% { transform: translateY(-34px) scale(0.98) rotate(-3deg); }
+  78% { transform: translateY(4px) scaleX(1.02) scaleY(0.98) rotate(0deg); }
+  90% { transform: translateY(-8px) scale(1) rotate(0deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+
+@keyframes micShadowBounce {
+  0% { opacity: 0; transform: scaleX(0.35); }
+  15% { opacity: 0.28; transform: scaleX(1.05); }
+  32% { opacity: 0.1; transform: scaleX(0.55); }
+  48% { opacity: 0.24; transform: scaleX(0.95); }
+  64% { opacity: 0.14; transform: scaleX(0.7); }
+  78% { opacity: 0.18; transform: scaleX(0.9); }
+  100% { opacity: 0; transform: scaleX(0.85); }
+}
+
+@keyframes bounceRipple {
+  0% { opacity: 0; transform: scale(0.35) scaleY(0.35); }
+  22% { opacity: 0.24; }
+  100% { opacity: 0; transform: scale(1.65) scaleY(0.35); }
+}
+
+@keyframes waveBeat {
+  0%, 100% { transform: scaleY(0.35); opacity: 0.7; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes screenReveal {
+  0% { opacity: 0; transform: translateY(18px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes bridgeDraw {
+  0% { opacity: 0; transform: scaleX(0); }
+  100% { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes micCapsuleFollow {
+  0% { transform: translateY(-6px) scale(0.98); }
+  15% { transform: translateY(7px) scaleX(1.07) scaleY(0.91); }
+  32% { transform: translateY(-9px) scaleX(0.96) scaleY(1.05); }
+  48% { transform: translateY(5px) scaleX(1.05) scaleY(0.94); }
+  64% { transform: translateY(-5px) scaleX(0.98) scaleY(1.03); }
+  78% { transform: translateY(2.5px) scaleX(1.02) scaleY(0.97); }
+  90% { transform: translateY(-2px) scale(1); }
+  100% { transform: translateY(0) scale(1); }
+}
+
+@keyframes micCradleFlex {
+  0% { transform: scaleX(0.96) scaleY(1.04); }
+  15% { transform: scaleX(1.1) scaleY(0.91); }
+  32% { transform: scaleX(0.94) scaleY(1.06); }
+  48% { transform: scaleX(1.07) scaleY(0.94); }
+  64% { transform: scaleX(0.97) scaleY(1.03); }
+  78% { transform: scaleX(1.03) scaleY(0.97); }
+  100% { transform: scaleX(1) scaleY(1); }
+}
+
+@keyframes micStemCompress {
+  0% { transform: scaleY(1.08); }
+  15% { transform: scaleY(0.72); }
+  32% { transform: scaleY(1.12); }
+  48% { transform: scaleY(0.82); }
+  64% { transform: scaleY(1.06); }
+  78% { transform: scaleY(0.92); }
+  100% { transform: scaleY(1); }
+}
+
+.intro-fullscreen {
+  --intro-bg: #f5f2eb;
+  --intro-surface-container: #f1eee7;
+  --intro-surface-container-high: #ebe8e1;
+  --intro-ink: #1c1c18;
+  --intro-ink-soft: #3c4946;
+  --intro-outline: #bbcac5;
+  --intro-primary: #006b5e;
+  --intro-on-primary: #ffffff;
+  --intro-teal: #00b39f;
+  --intro-amber: #f2990a;
+  --intro-shadow: #141311;
+
+  position: fixed;
+  inset: 0;
+  z-index: 215;
+  overflow-y: auto;
+  background: var(--intro-bg);
+  color: var(--intro-ink);
+  font-family: "Instrument Sans", var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme="dark"] .intro-fullscreen {
+  --intro-bg: #131410;
+  --intro-surface-container: #20201c;
+  --intro-surface-container-high: #2a2a26;
+  --intro-ink: #e5e2db;
+  --intro-ink-soft: #bbcac5;
+  --intro-outline: #3c4946;
+  --intro-primary: #50dbc6;
+  --intro-on-primary: #003730;
+  --intro-shadow: #000000;
+}
+
+.intro-stage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 1024px;
+  margin: 0 auto;
+  padding: calc(20px + var(--inset-top)) calc(24px + var(--inset-right)) calc(24px + var(--inset-bottom))
+    calc(24px + var(--inset-left));
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.intro-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.intro-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 16px;
+  border-radius: 9999px;
+  background: var(--intro-surface-container);
+  border: 1px solid var(--intro-outline);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: var(--intro-ink-soft);
+}
+
+.intro-pill-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--intro-teal);
+}
+
+.intro-secondary-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 9999px;
+  background: var(--intro-surface-container);
+  color: var(--intro-ink);
+  border: 1px solid var(--intro-outline);
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  transition:
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.intro-secondary-chip-btn:hover {
+  background: var(--intro-surface-container-high);
+}
+
+.intro-secondary-chip-btn:active {
+  transform: scale(0.98);
+}
+
+.intro-hero-section {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 28px;
+  padding: 28px 0;
+}
+
+.intro-mic-rig {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 240px;
+  height: 216px;
+}
+
+.intro-ripple {
+  position: absolute;
+  bottom: 4px;
+  width: 160px;
+  height: 160px;
+  border-radius: 9999px;
+  border: 1.5px solid var(--intro-teal);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.intro-ripple.anim-ripple-2 {
+  border-color: var(--intro-amber);
+}
+
+.intro-mic-shadow {
+  position: absolute;
+  bottom: 16px;
+  width: 96px;
+  height: 12px;
+  border-radius: 9999px;
+  background: var(--intro-shadow);
+  opacity: 0.15;
+  pointer-events: none;
+}
+
+.intro-mic-logo-box {
+  position: relative;
+  z-index: 10;
+  width: 144px;
+  height: 144px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.intro-mic-svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.anim-mic-capsule {
+  fill: var(--intro-amber);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.anim-mic-cradle {
+  stroke: var(--intro-teal);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.anim-mic-stem {
+  stroke: var(--intro-teal);
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+
+.intro-wave-bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 28px;
+}
+
+.intro-wave-bar {
+  width: 6px;
+  border-radius: 9999px;
+  transform-origin: center;
+}
+
+.intro-wave-bar.is-teal {
+  background: var(--intro-teal);
+}
+
+.intro-wave-bar.is-amber {
+  background: var(--intro-amber);
+}
+
+.intro-wave-bar.h-sm {
+  height: 16px;
+}
+
+.intro-wave-bar.h-md {
+  height: 20px;
+}
+
+.intro-wave-bar.h-lg {
+  height: 28px;
+}
+
+.intro-wordmark-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+
+.intro-wordmark {
+  margin: 0;
+  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-size: clamp(40px, 7.5vw, 56px);
+  line-height: 1.08;
+  letter-spacing: -0.5px;
+  font-weight: 400;
+  color: var(--intro-ink);
+  text-wrap: balance;
+}
+
+.intro-bridge-line {
+  width: 96px;
+  height: 2px;
+  border-radius: 9999px;
+  background: var(--intro-teal);
+  transform-origin: center;
+}
+
+.intro-tagline {
+  margin: 0;
+  max-width: 448px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--intro-ink-soft);
+  text-wrap: pretty;
+}
+
+.intro-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding-top: 6px;
+}
+
+.intro-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 15px 30px;
+  border: 0;
+  border-radius: 9999px;
+  background: var(--intro-primary);
+  color: var(--intro-on-primary);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  transition: transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.intro-cta-primary:hover {
+  transform: scale(1.02);
+}
+
+.intro-cta-primary:active {
+  transform: scale(0.98);
+}
+
+.intro-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 14px 28px;
+  border-radius: 9999px;
+  background: var(--intro-surface-container);
+  color: var(--intro-ink);
+  border: 1px solid var(--intro-outline);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.1px;
+  transition:
+    background-color 150ms cubic-bezier(0.2, 0, 0, 1),
+    transform 150ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.intro-cta-secondary:hover {
+  background: var(--intro-surface-container-high);
+}
+
+.intro-cta-secondary:active {
+  transform: scale(0.98);
+}
+
+.intro-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.intro-footer-note {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.2px;
+  color: var(--intro-ink-soft);
+}
+
+/* Playback classes ------------------------------------------------- */
+
+.intro-stage.is-playing .anim-logo {
+  animation: micBounceSettle 1200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 60ms both;
+}
+
+.intro-stage.is-playing .anim-mic-capsule {
+  animation: micCapsuleFollow 1200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 60ms both;
+}
+
+.intro-stage.is-playing .anim-mic-cradle {
+  animation: micCradleFlex 1200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 60ms both;
+}
+
+.intro-stage.is-playing .anim-mic-stem {
+  animation: micStemCompress 1200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 60ms both;
+}
+
+.intro-stage.is-playing .anim-mic-shadow {
+  animation: micShadowBounce 1200ms cubic-bezier(0.25, 0.46, 0.45, 0.94) 60ms both;
+}
+
+.intro-stage.is-playing .anim-ripple-1 {
+  animation: bounceRipple 520ms cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.intro-stage.is-playing .anim-ripple-2 {
+  animation: bounceRipple 460ms cubic-bezier(0.22, 1, 0.36, 1) 636ms both;
+}
+
+.intro-stage.is-playing .anim-ripple-3 {
+  animation: bounceRipple 400ms cubic-bezier(0.22, 1, 0.36, 1) 996ms both;
+}
+
+.intro-stage.is-playing .anim-header {
+  animation: screenReveal 400ms cubic-bezier(0.16, 1, 0.3, 1) 1260ms both;
+}
+
+.intro-stage.is-playing .anim-wave-group {
+  animation: screenReveal 360ms cubic-bezier(0.16, 1, 0.3, 1) 1280ms both;
+}
+
+.intro-stage.is-playing .anim-wave-1 {
+  animation: waveBeat 900ms ease-in-out 1360ms infinite;
+}
+
+.intro-stage.is-playing .anim-wave-2 {
+  animation: waveBeat 900ms ease-in-out 1480ms infinite;
+}
+
+.intro-stage.is-playing .anim-wave-3 {
+  animation: waveBeat 900ms ease-in-out 1600ms infinite;
+}
+
+.intro-stage.is-playing .anim-wave-4 {
+  animation: waveBeat 900ms ease-in-out 1720ms infinite;
+}
+
+.intro-stage.is-playing .anim-wave-5 {
+  animation: waveBeat 900ms ease-in-out 1840ms infinite;
+}
+
+.intro-stage.is-playing .anim-wordmark {
+  animation: screenReveal 420ms cubic-bezier(0.16, 1, 0.3, 1) 1300ms both;
+}
+
+.intro-stage.is-playing .anim-bridge {
+  animation: bridgeDraw 380ms cubic-bezier(0.16, 1, 0.3, 1) 1360ms both;
+}
+
+.intro-stage.is-playing .anim-tagline {
+  animation: screenReveal 420ms cubic-bezier(0.16, 1, 0.3, 1) 1400ms both;
+}
+
+.intro-stage.is-playing .anim-actions {
+  animation: screenReveal 440ms cubic-bezier(0.16, 1, 0.3, 1) 1460ms both;
+}
+
+.intro-stage.is-playing .anim-footer {
+  animation: screenReveal 400ms cubic-bezier(0.16, 1, 0.3, 1) 1520ms both;
+}
+
+@media (max-width: 480px) {
+  .intro-stage {
+    padding: calc(14px + var(--inset-top)) calc(16px + var(--inset-right)) calc(18px + var(--inset-bottom))
+      calc(16px + var(--inset-left));
+  }
+
+  .intro-hero-section {
+    gap: 20px;
+    padding: 16px 0;
+  }
+
+  .intro-mic-rig {
+    width: 196px;
+    height: 176px;
+  }
+
+  .intro-mic-logo-box {
+    width: 120px;
+    height: 120px;
+  }
+
+  .intro-ripple {
+    width: 136px;
+    height: 136px;
+  }
+
+  .intro-tagline {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  .intro-cta-primary,
+  .intro-cta-secondary {
+    padding: 13px 22px;
+    font-size: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-stage.is-playing * {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}

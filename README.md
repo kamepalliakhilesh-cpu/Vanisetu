@@ -147,6 +147,8 @@ VaniSetu connects **4 migrant worker languages** with **5 regional destination l
 | **Local** | Marathi | मराठी | `mr-IN` | `mr` | दाबून बोला | सोडा |
 | **Local** | Gujarati | ગુજરાતી | `gu-IN` | `gu` | દબાવીને બોલો | છોડો |
 
+> **Bhojpuri is Hindi-backed.** This build uses `hi-IN` STT/TTS and the Wispr `hi` language code for Bhojpuri. It does not claim native Bhojpuri ASR; the Settings voice list labels it **“Hindi voice”**.
+
 <details>
 <summary><strong>▶ Inspect real translations & Roman phonetics across all 9 languages (Sample: Safety Helmet Needed)</strong></summary>
 
@@ -239,11 +241,16 @@ cp .env.example .env.local
 
 | Variable | Scope | Purpose | Default |
 | :--- | :--- | :--- | :--- |
-| `WISPR_API_KEY` / `LLM_API_KEY` / `SPEECH_API_KEY` / `SARVAM_API_KEY` | Server (Vercel / Docker) | Keeps API keys off the browser via `/api/*` proxy (`30 req/min/IP`) & optional neural TTS | *empty (offline / device)* |
+| `WISPR_API_KEY` / `LLM_API_KEY` / `SPEECH_API_KEY` / `SARVAM_API_KEY` / `TTS_API_KEY` | Server (Vercel / Docker) | Keeps API keys off the browser via `/api/*` proxy (`30 req/min/IP`) & optional neural TTS | *empty (offline / device)* |
+| `TTS_MODEL` / `TTS_VOICE` | Server (Vercel / Docker) | Optional neural TTS model and voice override | *provider default* |
 | `VITE_WISPR_API_KEY` | Client build (`.env.local`) | Wispr Flow cloud dictation for standalone APKs | *empty (device speech)* |
 | `VITE_LLM_API_KEY` | Client build (`.env.local`) | OpenAI-compatible free-form translation key | *empty (offline phrasebook)* |
 | `VITE_LLM_BASE_URL` | Server / Client | Chat Completions / Whisper base endpoint | `https://api.openai.com/v1` |
 | `VITE_LLM_MODEL` | Server / Client | Model passed to `/chat/completions` | `gpt-4o-mini` |
+
+**BYOK fallback:** if no server `WISPR_API_KEY` / `SPEECH_API_KEY` is set, `/api/wispr` and `/api/whisper` accept a caller-supplied `x-wispr-key` / `x-speech-key` header. Setting the server key disables that fallback. This is intentional BYOK support, not a bypass of the server key.
+
+**Prototype limit:** the `30 req/min/IP` limiter is in-memory and per server instance. It uses edge IP headers (`x-real-ip`, `x-vercel-forwarded-for`) before `x-forwarded-for`, but it is demo abuse-control, not durable multi-region protection.
 
 </details>
 
@@ -303,11 +310,14 @@ For Round 3 judge verification, open the app with **`?demo=1`** to preload a sam
 
 ## ✅ Verification & Test Suite
 
-With the app served via Node server (`server.mjs`, with `.env.local` keys unset so device speech stubs run):
+`npm test` is self-contained: it builds the app, starts the built server on the first free port from `4173`, runs all three suites against it with server keys unset, then shuts the server down. `npm run test:all` is an explicit alias.
 
 ```bash
+npm ci
 npm test
 ```
+
+For a from-scratch check (no `node_modules`, no `dist`): `npm ci && npm run test:all`. Do **not** ship `node_modules` in a submission archive — ship `package.json`, `package-lock.json`, and source.
 
 | Suite | Checks | What It Verifies |
 | :--- | :---: | :--- |
@@ -372,6 +382,7 @@ vanisetu/
 │       └── storage.ts           Env defaults & localStorage persistence
 ├── tests/
 │   ├── chrome.mjs               Cross-platform browser finder + speech synthesis/recognition stubs
+│   ├── run-all.mjs              Self-contained server + suite runner (`npm test`)
 │   ├── smoke.mjs                120 E2E browser checks
 │   ├── wispr.mjs                24 Wispr Flow API, Odia retry & outage fallback checks
 │   └── proxy.mjs                15 server proxy (/api/*) & rate-limiter checks

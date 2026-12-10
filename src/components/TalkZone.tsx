@@ -8,6 +8,7 @@ interface TalkZoneProps {
   side: Side
   lang: LangCode
   targetLang: LangCode
+  uiLang: LangCode
   listening: boolean
   processing: boolean
   disabled: boolean
@@ -28,6 +29,7 @@ export function TalkZone({
   side,
   lang,
   targetLang,
+  uiLang,
   listening,
   processing,
   disabled,
@@ -52,6 +54,7 @@ export function TalkZone({
         <LanguagePicker
           side={side}
           selectedLang={lang}
+          uiLang={uiLang}
           open={pickerOpen && !listening}
           disabled={disabled || listening}
           align="left"

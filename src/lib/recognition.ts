@@ -389,10 +389,12 @@ const WHISPER_LANGUAGE: Record<LangCode, string> = {
   ori: 'or',
   ben: 'bn',
   tam: 'ta',
+  tel: 'te',
   kan: 'kn',
   mal: 'ml',
   mar: 'mr',
   guj: 'gu',
+  eng: 'en',
 }
 
 export async function transcribeWithWhisper(

@@ -79,6 +79,19 @@ await page.route('https://platform-api.wisprflow.ai/**', async (route) => {
 try {
   console.log('\n== Wispr Flow integration ==')
   await page.goto(BASE, { waitUntil: 'networkidle' })
+  await page.waitForSelector('#intro-stage', { timeout: 5000 })
+  const startBtn = page.locator('.intro-cta-primary')
+  await startBtn.waitFor({ state: 'visible', timeout: 5000 })
+  if (!(await page.locator('.intro-picker-view').isVisible().catch(() => false))) {
+    await startBtn.click().catch(() => {})
+  }
+  await page.waitForSelector('.intro-picker-view', { timeout: 5000 })
+  await page.locator('.intro-lang-tile-main').filter({ hasText: 'English' }).click()
+  await page.waitForFunction(
+    () => !document.querySelector('.intro-modal-card') && !document.querySelector('#intro-stage'),
+    null,
+    { timeout: 5000 },
+  )
   const settingsBtn = page.getByRole('button', { name: 'Open settings' })
   const settingsBox = await settingsBtn.boundingBox()
   if (!settingsBox) throw new Error('No settings button')

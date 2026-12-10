@@ -15,6 +15,22 @@
   }
 }
 
+@media (max-width: 480px) {
+  .ui-lang-btn-name {
+    display: none;
+  }
+
+  .ui-lang-btn-tag {
+    display: inline;
+  }
+
+  .ui-lang-btn {
+    height: 30px;
+    padding: 0 7px;
+    gap: 4px;
+  }
+}
+
 @media (max-width: 420px) {
   .app-header {
     padding-left: calc(10px + var(--inset-left));
@@ -30,29 +46,33 @@
     gap: 4px;
   }
 
+  .header-left {
+    gap: 6px;
+  }
+
   .brand {
-    gap: 7px;
+    gap: 6px;
   }
 
   .brand-logo {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 8px;
   }
 
   .brand-name {
-    font-size: 14px;
+    font-size: 13.5px;
   }
 
   .header-btn {
-    height: 34px;
-    padding: 0 9px;
+    height: 33px;
+    padding: 0 8px;
     font-size: 12px;
   }
 
   .icon-only-btn,
   .guides-btn {
-    width: 34px;
+    width: 32px;
     padding: 0;
   }
 

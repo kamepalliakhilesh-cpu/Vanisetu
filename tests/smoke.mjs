@@ -33,7 +33,30 @@ const browser = await chromium.launch({
   ],
 })
 
-async function openPage(width, height) {
+async function dismissIntroPicker(page, langName = 'English') {
+  const picker = page.locator('.intro-picker-view')
+  if (!(await picker.isVisible().catch(() => false))) {
+    await page.waitForSelector('#intro-stage', { timeout: 5000 })
+    const startBtn = page.locator('.intro-cta-primary')
+    await startBtn.waitFor({ state: 'visible', timeout: 5000 })
+    if (!(await picker.isVisible().catch(() => false))) {
+      await startBtn.click().catch(() => {})
+    }
+  }
+  await picker.waitFor({ state: 'visible', timeout: 5000 })
+  await page
+    .locator('.intro-lang-tile-main')
+    .filter({ hasText: langName })
+    .first()
+    .click()
+  await page.waitForFunction(
+    () => !document.querySelector('.intro-modal-card') && !document.querySelector('#intro-stage'),
+    null,
+    { timeout: 5000 },
+  )
+}
+
+async function openPage(width, height, options = { autoDismissIntro: true }) {
   const context = await browser.newContext({
     viewport: { width, height },
     deviceScaleFactor: 2,
@@ -52,6 +75,9 @@ async function openPage(width, height) {
     errors.push(`console: ${text}`)
   })
   await page.goto(BASE, { waitUntil: 'networkidle' })
+  if (options.autoDismissIntro) {
+    await dismissIntroPicker(page, 'English')
+  }
   return { context, page, errors }
 }
 
@@ -79,15 +105,45 @@ try {
   /* ---------------------------------------------------------------- */
   /* 390 x 844 — main handheld phone flow                             */
   /* ---------------------------------------------------------------- */
-  console.log('\n== 390x844 layout ==')
-  const { context, page, errors } = await openPage(390, 844)
+  console.log('\n== 390x844 intro + UI language + layout ==')
+  const { context, page, errors } = await openPage(390, 844, { autoDismissIntro: false })
+
+  await page.waitForSelector('#intro-stage.is-playing', { timeout: 4000 })
+  check('full-screen intro stage shown (not boxed popup)', (await page.locator('.intro-fullscreen').count()) === 1 && (await page.locator('.intro-modal-card').count()) === 0)
+  check('bouncy mic logo renders inside full-screen intro', (await page.locator('#intro-stage .intro-mic-svg').count()) === 1)
+  await page.locator('#replay-btn').waitFor({ state: 'visible', timeout: 4000 })
+  await page.locator('#replay-btn').click()
+  check('replay intro button keeps stage active', (await page.locator('#intro-stage.is-playing').count()) === 1)
+  await page.waitForTimeout(1600)
+  const introOverflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  check('full-screen intro has no horizontal overflow', introOverflow <= 1, `overflow=${introOverflow}`)
+  await page.screenshot({ path: `${SHOTS}/00-intro-stage.png` })
+  await page.locator('.intro-cta-primary').waitFor({ state: 'visible', timeout: 5000 })
+  await page.locator('.intro-cta-primary').click()
+  await page.waitForSelector('.intro-picker-view', { timeout: 5000 })
+  check('start speaking opens 11-language popup over intro', (await page.locator('.intro-lang-tile').count()) === 11)
+  await page.locator('.intro-lang-tile-main').filter({ hasText: 'తెలుగు' }).click()
+  await page.waitForFunction(
+    () => !document.querySelector('.intro-modal-card') && !document.querySelector('#intro-stage'),
+    null,
+    { timeout: 5000 },
+  )
+  check(
+    'selecting Telugu closes intro & updates interface headline',
+    (await page.locator('.empty-headline-native').innerText()).includes('మీ గొంతులో'),
+  )
+
+  await page.locator('.ui-lang-btn').click()
+  await page.waitForSelector('.intro-picker-view', { timeout: 5000 })
+  await page.locator('.intro-lang-tile-main').filter({ hasText: 'भोजपुरी' }).click()
+  await page.waitForFunction(() => !document.querySelector('.intro-modal-card'), null, { timeout: 5000 })
 
   check('app title', (await page.title()).includes('VaniSetu'))
   check('default daylight theme', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'light')
   check('two talk zones', (await page.locator('.talk-zone').count()) === 2)
   check('two clean language triggers', (await page.locator('.lang-trigger').count()) === 2)
   check('native-script empty headline shown', (await page.locator('.empty-headline-native').innerText()).includes('अपना आवाज'))
-  check('empty chat prompt', (await page.getByText('Speak in your voice.').count()) === 1)
+  check('empty UI language pill visible', (await page.locator('.empty-ui-lang-link').count()) === 1)
   const guideBtnText = await page.getByRole('button', { name: /Hear voice guide/ }).innerText()
   check('voice guide button does not misuse holdHint', !guideBtnText.includes('दबा के बोलीं') && guideBtnText.includes('सुनीं'), guideBtnText)
   const workerSub = await page.locator('.zone-labour .talk-button-sub').innerText()
@@ -97,6 +153,12 @@ try {
   await page.waitForFunction((before) => window.__spoken.length > before, spokenBeforeWelcome, { timeout: 5000 })
   check('spoken voice guide plays in worker language', (await page.evaluate(() => window.__spoken.at(-1)?.lang)) === 'hi-IN')
   await page.waitForTimeout(260)
+
+  await page.locator('.ui-lang-btn').click()
+  await page.waitForSelector('.intro-picker-view', { timeout: 5000 })
+  await page.locator('.intro-lang-tile-main').filter({ hasText: 'English' }).click()
+  await page.waitForFunction(() => !document.querySelector('.intro-modal-card'), null, { timeout: 5000 })
+  check('interactive UI button switches app text back to English', (await page.getByText('No typing, no reading required.').count()) === 1)
 
   const talkBox = await page.locator('.zone-labour .talk-button').boundingBox()
   check(
@@ -149,11 +211,13 @@ try {
   console.log('\n== language popover ==')
   await page.locator('.lang-chip-wrap .lang-trigger[aria-label^="Local language"]').click()
   await page.waitForSelector('.lang-popover[aria-label="Local language"]')
-  check('five local options inside popover', (await page.locator('.lang-popover .lang-pill').count()) === 5)
+  check('all eleven options accessible inside popover', (await page.locator('.lang-popover .lang-pill').count()) === 11)
   await page.waitForTimeout(200)
   await page.screenshot({ path: `${SHOTS}/01c-lang-popover.png` })
-  await page.locator('.lang-popover .lang-pill').filter({ hasText: 'தமிழ்' }).click()
+  await page.locator('.lang-popover .lang-pill').filter({ hasText: 'తెలుగు' }).click()
   await page.waitForFunction(() => !document.querySelector('.lang-popover'))
+  check('Telugu selectable on local side', (await page.locator('.zone-local .talk-button-title').innerText()).includes('తెలుగు'))
+  await selectLang(page, 'Local', 'தமிழ்')
 
   /* Caregiver settings lock + Theme switch ---------------------------- */
   console.log('\n== caregiver lock & theme switch ==')
@@ -295,7 +359,14 @@ try {
   check('emergency headline', (await page.locator('#emergency-title').innerText()) === 'Emergency')
   check('108 ambulance link', (await page.locator('a.dial-btn.ambulance').getAttribute('href')) === 'tel:108')
   check('112 emergency link', (await page.locator('a.dial-btn.all-emergency').getAttribute('href')) === 'tel:112')
-  check('five emergency languages', (await page.locator('.emergency-lang-pill').count()) === 5)
+  check('seven emergency languages', (await page.locator('.emergency-lang-pill').count()) === 7)
+  const emergencySpokenTelBefore = await page.evaluate(() => window.__spoken.length)
+  await page.locator('.emergency-lang-pill').filter({ hasText: 'తెలుగు' }).click()
+  await page.waitForFunction((before) => window.__spoken.length > before, emergencySpokenTelBefore, { timeout: 5000 })
+  check(
+    'emergency speaks Telugu',
+    (await page.evaluate(() => window.__spoken.at(-1)?.lang)) === 'te-IN',
+  )
   const emergencySpokenBefore = await page.evaluate(() => window.__spoken.length)
   await page.locator('.emergency-lang-pill').filter({ hasText: 'ಕನ್ನಡ' }).click()
   await page.waitForFunction((before) => window.__spoken.length > before, emergencySpokenBefore, { timeout: 5000 })
@@ -373,13 +444,31 @@ try {
     }),
   )
 
+  await page
+    .waitForFunction(() => !document.querySelector('.chat-audio-chip.is-speaking'), null, { timeout: 8000 })
+    .catch(() => {})
+  const cardsBeforeFailure = await page.locator('.chat-card').count()
   await openSettingsViaHold(page)
   const trialInput = page.locator('input[aria-label="Text trial input"]')
   await trialInput.fill('मुझे सेफ्टी हेलमेट चाहिए')
   await trialInput.press('Enter')
   await page.waitForFunction(() => !document.querySelector('.settings-panel'), null, { timeout: 5000 })
   check('Enter runs text trial', (await page.locator('.settings-panel').count()) === 0)
-  await page.waitForSelector('.card-api-note', { timeout: 15000 })
+  try {
+    await page.waitForFunction(
+      (before) => document.querySelectorAll('.chat-card').length === before + 1,
+      cardsBeforeFailure,
+      { timeout: 20000 },
+    )
+    await page.waitForSelector('.card-api-note', { timeout: 15000 })
+  } catch (error) {
+    console.log('DEBUG settings:', await page.evaluate(() => localStorage.getItem('vanisetu.settings.v1')))
+    console.log('DEBUG cards:', await page.locator('.chat-card').count())
+    console.log('DEBUG toasts:', await page.locator('.toast').allInnerTexts().catch(() => []))
+    console.log('DEBUG chip:', await page.locator('.mode-chip').innerText().catch(() => '(none)'))
+    console.log('DEBUG last card:', (await page.locator('.chat-card').last().innerHTML().catch(() => '(none)')).slice(0, 1200))
+    throw error
+  }
   check('AI failure falls back to offline card', (await page.locator('.card-api-note').count()) === 1)
   check('fallback toast shown', (await page.getByText(/AI unavailable/i).count()) >= 1)
   check('typed trial card marked', (await page.locator('.origin-text').count()) >= 1)
@@ -398,7 +487,7 @@ try {
   await page.getByRole('button', { name: 'Clear conversation' }).click()
   await page.waitForSelector('.chat-empty')
   check('chat clears', (await page.locator('.chat-card').count()) === 0)
-  check('empty prompt returns', (await page.getByText('Speak in your voice.').count()) === 1)
+  check('empty prompt returns', (await page.getByText('Speak in your voice').count()) === 1)
 
   const spokenBeforeStarter = await page.evaluate(() => window.__spoken.length)
   await page.locator('.quick-try-chip').first().click()
@@ -418,6 +507,11 @@ try {
   check('quick reply speaks in worker language', (await page.evaluate(() => window.__spoken.at(-1)?.lang)) === 'hi-IN')
 
   await page.reload({ waitUntil: 'networkidle' })
+  await page.waitForSelector('#intro-stage', { timeout: 5000 })
+  check('full-screen intro returns on every visit', true)
+  await page.waitForSelector('.intro-picker-view', { timeout: 5000 })
+  check('UI language popup auto-opens after intro on visit', true)
+  await dismissIntroPicker(page, 'English')
   await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 2, null, { timeout: 5000 })
   check('conversation persists across page reload', (await page.locator('.chat-card').count()) === 2)
 
@@ -469,13 +563,28 @@ try {
   check('Hinglish urgent symptom matches Tamil hospital advice', chestText.includes('ஆஸ்பத்திரி'), chestText)
   check('Hinglish urgent symptom is confident match', (await chestCard.locator('.card-warning').count()) === 0)
 
+  /* English <-> Telugu translation & slot preservation --------------- */
+  console.log('\n== English & Telugu translator ==')
+  await selectLang(page, 'Worker', 'English')
+  await selectLang(page, 'Local', 'తెలుగు')
+  await openSettingsViaHold(page)
+  await page.locator('input[aria-label="Text trial input"]').fill('Today daily wage is 850 rupees')
+  await page.locator('input[aria-label="Text trial input"]').press('Enter')
+  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 6, null, { timeout: 5000 })
+  const enTelWage = await page.locator('.chat-card .translation-text').last().innerText()
+  check('English to Telugu preserves 850 wage slot', enTelWage.includes('కూలి') && enTelWage.includes('850'), enTelWage)
+  await page.waitForFunction(() => window.__spoken.at(-1)?.lang === 'te-IN', null, { timeout: 5000 })
+  check('English to Telugu speaks aloud in te-IN', true)
+  await selectLang(page, 'Worker', 'भोजपुरी')
+  await selectLang(page, 'Local', 'தமிழ்')
+
   /* Low-confidence ambiguity: Did you mean confirmation card ------- */
   console.log('\n== confirmation guard (never auto-speak guess) ==')
   await openSettingsViaHold(page)
   const spokenBeforeAmbiguous = await page.evaluate(() => window.__spoken.length)
   await page.locator('input[aria-label="Text trial input"]').fill('bhai kal kaam par aana hai')
   await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 6, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 7, null, { timeout: 5000 })
   await page.waitForTimeout(350)
   check('medium-confidence guess renders Did you mean card', (await page.locator('.confirm-guess-box').count()) === 1)
   check('guessed scenario is NOT auto-spoken', (await page.evaluate(() => window.__spoken.length)) === spokenBeforeAmbiguous)
@@ -488,7 +597,7 @@ try {
   const spokenBeforeNoMatch = await page.evaluate(() => window.__spoken.length)
   await page.locator('input[aria-label="Text trial input"]').fill('आज मौसम बहुत अच्छा है')
   await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 7, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 8, null, { timeout: 5000 })
   await page.waitForTimeout(350)
   check('unrelated chitchat triggers polite no-match warning', (await page.locator('.chat-card').last().locator('.card-warning').count()) === 1)
   check('no-match chitchat is NOT auto-spoken', (await page.evaluate(() => window.__spoken.length)) === spokenBeforeNoMatch)
@@ -614,6 +723,7 @@ try {
     JSON.stringify(smallOverflow),
   )
   check('header buttons all visible', (await small.page.locator('.header-actions .header-btn').count()) === 5)
+  check('header UI language button visible on small phone', await small.page.locator('.ui-lang-btn').isVisible())
   await small.page.screenshot({ path: `${SHOTS}/07-small-phone.png` })
 
   await small.page.getByRole('button', { name: /Simulate Sample Conversation/ }).click()

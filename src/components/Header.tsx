@@ -1,6 +1,7 @@
 import { useRef } from 'react'
-import { BookOpen, LockKeyhole, Play, RotateCw, Settings, Siren, Square } from 'lucide-react'
-import { type LangCode } from '../data/languages'
+import { BookOpen, ChevronDown, Globe, LockKeyhole, Play, RotateCw, Settings, Siren, Square } from 'lucide-react'
+import { LANGUAGES, type LangCode } from '../data/languages'
+import { UI_STRINGS } from '../data/uiStrings'
 import { VaniSetuLogo } from './Icon'
 import { hapticTap } from '../lib/haptics'
 
@@ -9,7 +10,7 @@ interface HeaderProps {
   aiReady: boolean
   wisprReady: boolean
   flipped: boolean
-  workerLang: LangCode
+  uiLang: LangCode
   onToggleFlip: () => void
   onSimulate: () => void
   onStopDemo: () => void
@@ -17,6 +18,7 @@ interface HeaderProps {
   onEmergency: () => void
   onSettings: () => void
   onSettingsTap: () => void
+  onOpenUiLang: () => void
 }
 
 export function Header({
@@ -24,6 +26,7 @@ export function Header({
   aiReady,
   wisprReady,
   flipped,
+  uiLang,
   onToggleFlip,
   onSimulate,
   onStopDemo,
@@ -31,9 +34,12 @@ export function Header({
   onEmergency,
   onSettings,
   onSettingsTap,
+  onOpenUiLang,
 }: HeaderProps) {
   const statusText = wisprReady ? 'Wispr Flow' : aiReady ? 'AI Ready' : 'Guided only'
   const statusClass = wisprReady ? 'wispr' : aiReady ? 'ai' : 'offline'
+  const ui = UI_STRINGS[uiLang]
+  const currentUiLang = LANGUAGES[uiLang]
   const holdTimerRef = useRef<number | null>(null)
   const heldOpenRef = useRef(false)
 
@@ -67,12 +73,30 @@ export function Header({
 
   return (
     <header className="app-header">
-      <div className="brand">
-        <VaniSetuLogo size={34} />
-        <div className="brand-copy">
-          <span className="brand-name">VaniSetu</span>
-          <span className="brand-hindi">बोल सेतु</span>
+      <div className="header-left">
+        <div className="brand">
+          <VaniSetuLogo size={34} />
+          <div className="brand-copy">
+            <span className="brand-name">VaniSetu</span>
+            <span className="brand-hindi">वाणीसेतु</span>
+          </div>
         </div>
+
+        <button
+          type="button"
+          className="ui-lang-btn"
+          onClick={() => {
+            void hapticTap('light')
+            onOpenUiLang()
+          }}
+          title={`${ui.changeUiLang}: ${currentUiLang.native} (${currentUiLang.name})`}
+          aria-label={`Change app language — current ${currentUiLang.name}`}
+        >
+          <Globe size={13} aria-hidden="true" />
+          <span className="ui-lang-btn-name">{currentUiLang.native}</span>
+          <span className="ui-lang-btn-tag">{currentUiLang.tag}</span>
+          <ChevronDown size={12} aria-hidden="true" />
+        </button>
       </div>
 
       <div className="header-actions">
@@ -100,7 +124,7 @@ export function Header({
           aria-label={demoRunning ? 'Stop — Stop sample conversation' : 'Demo — Simulate Sample Conversation'}
         >
           {demoRunning ? <Square size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" />}
-          <span className="header-btn-label">{demoRunning ? 'Stop' : 'Demo'}</span>
+          <span className="header-btn-label">{demoRunning ? ui.stopDemoLabel : ui.headerSample}</span>
         </button>
 
         <button
@@ -111,7 +135,7 @@ export function Header({
           aria-label="Guides — Open picture guides"
         >
           <BookOpen size={16} />
-          <span className="header-btn-label">Guides</span>
+          <span className="header-btn-label">{ui.headerGuides}</span>
         </button>
 
         <button

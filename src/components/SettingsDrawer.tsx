@@ -5,6 +5,7 @@ import {
   Cloud,
   Eye,
   EyeOff,
+  Globe,
   KeyRound,
   LockKeyhole,
   Moon,
@@ -35,9 +36,11 @@ interface SettingsDrawerProps {
   theme: ThemeMode
   workerLang: LangCode
   localLang: LangCode
+  uiLang: LangCode
   onClose: () => void
   onSave: (settings: ApiSettings) => void
   onThemeChange: (theme: ThemeMode) => void
+  onOpenUiLang: () => void
   onTextTrial: (text: string) => void
   onClearChat: () => void
 }
@@ -62,9 +65,11 @@ export function SettingsDrawer({
   theme,
   workerLang,
   localLang,
+  uiLang,
   onClose,
   onSave,
   onThemeChange,
+  onOpenUiLang,
   onTextTrial,
   onClearChat,
 }: SettingsDrawerProps) {
@@ -200,6 +205,20 @@ export function SettingsDrawer({
               Obsidian
             </button>
           </div>
+
+          <button
+            type="button"
+            className="settings-ui-lang-btn"
+            onClick={() => {
+              void hapticTap('light')
+              onClose()
+              onOpenUiLang()
+            }}
+          >
+            <Globe size={15} />
+            <span>App display language</span>
+            <strong>{LANGUAGES[uiLang].native}</strong>
+          </button>
         </section>
 
         <section className="settings-section">

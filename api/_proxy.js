@@ -29,10 +29,12 @@ const LANG_NAMES = {
   ori: 'Odia',
   ben: 'Bengali',
   tam: 'Tamil',
+  tel: 'Telugu',
   kan: 'Kannada',
   mal: 'Malayalam',
   mar: 'Marathi',
   guj: 'Gujarati',
+  eng: 'English',
 }
 
 const SARVAM_LANG_MAP = {
@@ -41,10 +43,12 @@ const SARVAM_LANG_MAP = {
   ori: 'od-IN',
   ben: 'bn-IN',
   tam: 'ta-IN',
+  tel: 'te-IN',
   kan: 'kn-IN',
   mal: 'ml-IN',
   mar: 'mr-IN',
   guj: 'gu-IN',
+  eng: 'en-IN',
 }
 
 const WHISPER_LANG_MAP = {
@@ -53,10 +57,12 @@ const WHISPER_LANG_MAP = {
   ori: 'or',
   ben: 'bn',
   tam: 'ta',
+  tel: 'te',
   kan: 'kn',
   mal: 'ml',
   mar: 'mr',
   guj: 'gu',
+  eng: 'en',
 }
 
 export function getServerConfig() {
@@ -81,6 +87,12 @@ export function getServerConfig() {
 }
 
 export function getClientIp(req) {
+  // Prefer edge-set headers. A client can spoof x-forwarded-for, but Vercel
+  // overwrites x-real-ip / x-vercel-forwarded-for at the platform edge.
+  const real = req.headers['x-real-ip']
+  if (typeof real === 'string' && real.trim()) return real.trim()
+  const vercel = req.headers['x-vercel-forwarded-for']
+  if (typeof vercel === 'string' && vercel.trim()) return vercel.split(',')[0].trim()
   const forwarded = req.headers['x-forwarded-for']
   if (typeof forwarded === 'string' && forwarded.trim()) {
     return forwarded.split(',')[0].trim()

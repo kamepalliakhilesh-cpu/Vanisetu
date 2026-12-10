@@ -10,6 +10,7 @@ import { TalkButton } from './TalkButton'
 interface VoiceDockProps {
   workerLang: LangCode
   localLang: LangCode
+  uiLang: LangCode
   listeningSide: Side | null
   processingSide: Side | null
   demoSide: Side | null
@@ -30,6 +31,7 @@ interface VoiceDockProps {
 export function VoiceDock({
   workerLang,
   localLang,
+  uiLang,
   listeningSide,
   processingSide,
   demoSide,
@@ -105,6 +107,7 @@ export function VoiceDock({
               <LanguagePicker
                 side="labour"
                 selectedLang={workerLang}
+                uiLang={uiLang}
                 open={openPicker === 'labour'}
                 disabled={disabled}
                 align="left"
@@ -117,6 +120,7 @@ export function VoiceDock({
               <LanguagePicker
                 side="local"
                 selectedLang={localLang}
+                uiLang={uiLang}
                 open={openPicker === 'local'}
                 disabled={disabled}
                 align="right"

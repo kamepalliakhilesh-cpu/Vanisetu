@@ -33,6 +33,7 @@ interface ChatFeedProps {
   messages: ChatMessage[]
   workerLang: LangCode
   localLang: LangCode
+  uiLang: LangCode
   interim: { side: Side; text: string } | null
   processingSide: Side | null
   speakingId: string | null
@@ -55,6 +56,7 @@ interface ChatFeedProps {
   onQuickReply: (scenarioId: string, replySide: Side) => void
   onConfirmSuggestion: (messageId: string, scenarioId: string) => void
   onOpenShiftLog: () => void
+  onOpenUiLang: () => void
 }
 
 const QUICK_STARTERS = ['helmet-needed', 'fever', 'daily-wage-confirm'] as const
@@ -66,6 +68,7 @@ export function ChatFeed({
   messages,
   workerLang,
   localLang,
+  uiLang,
   interim,
   processingSide,
   speakingId,
@@ -88,6 +91,7 @@ export function ChatFeed({
   onQuickReply,
   onConfirmSuggestion,
   onOpenShiftLog,
+  onOpenUiLang,
 }: ChatFeedProps) {
   const scrollerRef = useRef<HTMLDivElement | null>(null)
 
@@ -99,7 +103,7 @@ export function ChatFeed({
 
   const speakingMessage = messages.find((message) => message.id === speakingId)
   const showStatusBar = messages.length > 0 || Boolean(speakingMessage) || Boolean(demoLabel)
-  const ui = UI_STRINGS[workerLang]
+  const ui = UI_STRINGS[uiLang]
 
   return (
     <section className="chat-shell" aria-label="Live translated conversation">
@@ -115,14 +119,14 @@ export function ChatFeed({
             {speakingMessage && (
               <button type="button" className="chat-audio-chip is-speaking" onClick={onStopSpeech}>
                 <AudioLines size={13} />
-                <span>Speaking</span>
+                <span>{ui.speakingStatus}</span>
                 <Square size={10} fill="currentColor" />
               </button>
             )}
             {demoLabel && (
               <button type="button" className="chat-audio-chip is-demo" onClick={onStopDemo}>
                 <Square size={10} fill="currentColor" />
-                <span>Stop demo</span>
+                <span>{ui.stopDemoLabel}</span>
               </button>
             )}
             {messages.length > 0 && !demoLabel && (
@@ -137,11 +141,11 @@ export function ChatFeed({
                   }}
                 >
                   <FileText size={13} />
-                  <span>Shift log</span>
+                  <span>{ui.shiftLogBtn}</span>
                 </button>
                 <button type="button" className="chat-clear-btn" aria-label="Clear conversation" onClick={onClear}>
                   <Trash2 size={13} />
-                  <span>Clear</span>
+                  <span>{ui.clearBtn}</span>
                 </button>
               </>
             )}
@@ -173,14 +177,16 @@ export function ChatFeed({
                   <span>{aiReady ? 'Enable Wispr Flow in Settings for noisy sites' : ui.guidedOnlyLabel}</span>
                 </button>
               )}
-              <h3 className="empty-headline-native" lang={workerLang}>
+              <h3 className="empty-headline-native" lang={uiLang}>
                 {ui.emptyHeadline}
               </h3>
-              <p className="empty-headline-sub">Speak in your voice.</p>
+              <p className="empty-headline-sub">{ui.emptySubheadline}</p>
               <p>
-                {LANGUAGES[workerLang].native} to {LANGUAGES[localLang].native} — hold a button below and speak
-                normally.
+                {LANGUAGES[workerLang].native} → {LANGUAGES[localLang].native} — {ui.emptyInstructionSuffix}
               </p>
+              <button type="button" className="empty-ui-lang-link" onClick={onOpenUiLang}>
+                {ui.changeUiLang}: <strong>{LANGUAGES[uiLang].native}</strong>
+              </button>
             </div>
 
             <div className="empty-actions">
@@ -236,6 +242,7 @@ export function ChatFeed({
             isLatest={index === messages.length - 1 && !demoLabel && !processingSide}
             workerLang={workerLang}
             localLang={localLang}
+            uiLang={uiLang}
             speaking={message.id === speakingId}
             onReplay={() => {
               void hapticTap('light')
@@ -290,7 +297,7 @@ export function ChatFeed({
             >
               <div className="live-bubble-head">
                 <span className="processing-spinner" aria-hidden="true" />
-                <span>{wisprReady ? 'Wispr Flow · Translating speech…' : 'Translating into clear speech…'}</span>
+                <span>{wisprReady ? `Wispr Flow · ${ui.translatingLabel}` : ui.translatingLabel}</span>
               </div>
             </m.div>
           )}
@@ -305,6 +312,7 @@ function ChatCard({
   isLatest,
   workerLang,
   localLang,
+  uiLang,
   speaking,
   onReplay,
   onShowBillboard,
@@ -317,6 +325,7 @@ function ChatCard({
   isLatest: boolean
   workerLang: LangCode
   localLang: LangCode
+  uiLang: LangCode
   speaking: boolean
   onReplay: () => void
   onShowBillboard: () => void
@@ -355,7 +364,7 @@ function ChatCard({
     message.needsConfirmation && message.suggestedScenarioIds?.length
       ? message.suggestedScenarioIds.map((id) => SCENARIO_BY_ID[id]).filter(Boolean)
       : []
-  const ui = UI_STRINGS[workerLang]
+  const ui = UI_STRINGS[uiLang]
   const latencyLabel =
     typeof message.durationMs === 'number'
       ? message.durationMs < 1000
@@ -469,7 +478,7 @@ function ChatCard({
           {message.entities?.urgency === 'urgent' && (
             <span className="field-entity-pill is-urgent">
               <ShieldAlert size={11} aria-hidden="true" />
-              {UI_STRINGS[workerLang].urgentTag}
+              {ui.urgentTag}
             </span>
           )}
           {message.entities?.amountInr && (
@@ -487,7 +496,7 @@ function ChatCard({
           {message.detectedTerms && message.detectedTerms.length > 0 && (
             <>
               <Sparkles size={12} aria-hidden="true" />
-              <span className="field-terms-label">Site terms</span>
+              <span className="field-terms-label">{ui.siteTermsLabel}</span>
               {message.detectedTerms.map((term) => (
                 <span key={term} className="field-term-pill">
                   {term}
@@ -501,9 +510,9 @@ function ChatCard({
       {message.noMatch && (
         <div className="card-warning">
           <TriangleAlert size={14} />
-          <span>Not sure this matched cleanly.</span>
+          <span>{ui.noMatchInline}</span>
           <button type="button" onClick={onOpenGuides}>
-            Use a guide
+            {ui.useGuideBtn}
           </button>
         </div>
       )}
@@ -533,7 +542,7 @@ function ChatCard({
             transition={SPRING_TACTILE}
           >
             {speaking ? <AudioLines size={15} /> : <Volume2 size={15} />}
-            <span>{speaking ? 'Speaking…' : ui.replayLabel}</span>
+            <span>{speaking ? ui.speakingStatus : ui.replayLabel}</span>
           </m.button>
 
           <button
@@ -559,7 +568,7 @@ function ChatCard({
             transition={SPRING_TACTILE}
           >
             <ThumbsUp size={15} />
-            <span>{UI_STRINGS[workerLang].gotIt}</span>
+            <span>{ui.gotIt}</span>
           </m.button>
           <m.button
             type="button"
@@ -571,7 +580,7 @@ function ChatCard({
             transition={SPRING_TACTILE}
           >
             <ThumbsDown size={15} />
-            <span>{UI_STRINGS[workerLang].notClear}</span>
+            <span>{ui.notClear}</span>
           </m.button>
         </div>
       </div>

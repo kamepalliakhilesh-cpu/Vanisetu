@@ -4,6 +4,8 @@ import { TalkZone } from './components/TalkZone'
 import { VoiceDock } from './components/VoiceDock'
 import { ChatFeed } from './components/ChatFeed'
 import { Toast, type ToastData } from './components/Toast'
+import { IntroStage } from './components/IntroStage'
+import { IntroLanguageModal } from './components/IntroLanguageModal'
 
 const GuidesSheet = lazy(() => import('./components/GuidesSheet').then((m) => ({ default: m.GuidesSheet })))
 const SettingsDrawer = lazy(() =>
@@ -98,8 +100,19 @@ export default function App() {
   const initialPrefs = useRef(loadPrefs()).current
   const [workerLang, setWorkerLang] = useState<LangCode>(initialPrefs.workerLang)
   const [localLang, setLocalLang] = useState<LangCode>(initialPrefs.localLang)
+  const [uiLang, setUiLang] = useState<LangCode>(initialPrefs.uiLang)
   const [flipped, setFlipped] = useState(initialPrefs.flipped)
   const [theme, setTheme] = useState<ThemeMode>(initialPrefs.theme)
+  const [introVisible, setIntroVisible] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search)
+      if (params.get('demo') === '1' || params.get('sample') === '1') {
+        return false
+      }
+    }
+    return true
+  })
+  const [langPickerOpen, setLangPickerOpen] = useState(false)
   const [settings, setSettings] = useState<ApiSettings>(loadSettings)
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
   const [listeningSide, setListeningSide] = useState<Side | null>(null)
@@ -582,10 +595,35 @@ export default function App() {
   }
 
   const requestSettings = () => {
-    showToast(UI_STRINGS[workerLang].caregiverHoldHint, 'info', {
+    showToast(UI_STRINGS[uiLang].caregiverHoldHint, 'info', {
       label: 'Open',
       onClick: openSettings,
     })
+  }
+
+  const openUiLangPicker = () => {
+    dismissToast()
+    cancelActiveTalk()
+    if (demoRunning) stopDemo(false)
+    stopSpeaking()
+    setLangPickerOpen(true)
+  }
+
+  const handleSelectUiLang = (lang: LangCode) => {
+    setUiLang(lang)
+    setLangPickerOpen(false)
+    setIntroVisible(false)
+    showToast(`${UI_STRINGS[lang].changeUiLang}: ${LANGUAGES[lang].native}`, 'success')
+  }
+
+  const handleCloseLangPicker = () => {
+    setLangPickerOpen(false)
+    if (introVisible) setIntroVisible(false)
+  }
+
+  const handleReplayIntro = () => {
+    setLangPickerOpen(false)
+    setIntroVisible(true)
   }
 
   const openSimulate = () => {
@@ -823,8 +861,8 @@ export default function App() {
   }
 
   useEffect(() => {
-    savePrefs({ workerLang, localLang, flipped, theme })
-  }, [workerLang, localLang, flipped, theme])
+    savePrefs({ workerLang, localLang, uiLang, flipped, theme })
+  }, [workerLang, localLang, uiLang, flipped, theme])
 
   useEffect(() => {
     saveMessages(messages)
@@ -866,10 +904,10 @@ export default function App() {
   }, [theme, nativeApp])
 
   useEffect(() => {
-    const modalOpen = Boolean(sheet) || emergencyOpen || Boolean(billboardMessage)
+    const modalOpen = Boolean(sheet) || emergencyOpen || Boolean(billboardMessage) || introVisible || langPickerOpen
     document.body.classList.toggle('modal-open', modalOpen)
     return () => document.body.classList.remove('modal-open')
-  }, [sheet, emergencyOpen, billboardMessage])
+  }, [sheet, emergencyOpen, billboardMessage, introVisible, langPickerOpen])
 
   useEffect(() => {
     mountedRef.current = true
@@ -918,6 +956,15 @@ export default function App() {
     let disposed = false
     let handle: { remove: () => Promise<void> } | null = null
     void CapacitorApp.addListener('backButton', () => {
+      if (langPickerOpen) {
+        setLangPickerOpen(false)
+        if (introVisible) setIntroVisible(false)
+        return
+      }
+      if (introVisible) {
+        setIntroVisible(false)
+        return
+      }
       if (billboardMessage) {
         setBillboardMessage(null)
         return
@@ -948,15 +995,16 @@ export default function App() {
       if (handle) void handle.remove()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nativeApp, emergencyOpen, sheet, demoRunning, billboardMessage])
+  }, [nativeApp, emergencyOpen, sheet, demoRunning, billboardMessage, langPickerOpen, introVisible])
 
-  const talkDisabled = demoRunning || Boolean(processingSide) || emergencyOpen
+  const talkDisabled = demoRunning || Boolean(processingSide) || emergencyOpen || introVisible || langPickerOpen
 
   const chatFeed = (
     <ChatFeed
       messages={messages}
       workerLang={workerLang}
       localLang={localLang}
+      uiLang={uiLang}
       interim={interim}
       processingSide={processingSide}
       speakingId={speakingId}
@@ -982,6 +1030,7 @@ export default function App() {
         dismissToast()
         setSheet('shift-log')
       }}
+      onOpenUiLang={openUiLangPicker}
     />
   )
 
@@ -992,7 +1041,7 @@ export default function App() {
         aiReady={aiReady}
         wisprReady={wisprReady}
         flipped={flipped}
-        workerLang={workerLang}
+        uiLang={uiLang}
         onToggleFlip={toggleFlip}
         onSimulate={openSimulate}
         onStopDemo={() => stopDemo()}
@@ -1000,6 +1049,7 @@ export default function App() {
         onEmergency={openEmergency}
         onSettings={openSettings}
         onSettingsTap={requestSettings}
+        onOpenUiLang={openUiLangPicker}
       />
 
       <main className="app-stage" aria-label="VaniSetu voice walkie-talkie">
@@ -1010,6 +1060,7 @@ export default function App() {
                 side="local"
                 lang={localLang}
                 targetLang={workerLang}
+                uiLang={uiLang}
                 listening={listeningSide === 'local'}
                 processing={processingSide === 'local'}
                 disabled={talkDisabled}
@@ -1027,6 +1078,7 @@ export default function App() {
               side="labour"
               lang={workerLang}
               targetLang={localLang}
+              uiLang={uiLang}
               listening={listeningSide === 'labour'}
               processing={processingSide === 'labour'}
               disabled={talkDisabled}
@@ -1045,6 +1097,7 @@ export default function App() {
             <VoiceDock
               workerLang={workerLang}
               localLang={localLang}
+              uiLang={uiLang}
               listeningSide={listeningSide}
               processingSide={processingSide}
               demoSide={demo?.side ?? null}
@@ -1062,12 +1115,29 @@ export default function App() {
 
       <Toast toast={toast} onClose={dismissToast} />
 
+      <IntroStage
+        open={introVisible}
+        suppressAutoPrompt={langPickerOpen}
+        onStartSpeaking={() => setLangPickerOpen(true)}
+        onExploreVoices={() => setLangPickerOpen(true)}
+        onAutoPromptLang={() => setLangPickerOpen(true)}
+      />
+
+      <IntroLanguageModal
+        open={langPickerOpen}
+        uiLang={uiLang}
+        onSelectLang={handleSelectUiLang}
+        onClose={handleCloseLangPicker}
+        onReplayIntro={handleReplayIntro}
+      />
+
       <Suspense fallback={null}>
         {mountedModals.guides && (
           <GuidesSheet
             open={sheet === 'guides'}
             workerLang={workerLang}
             localLang={localLang}
+            uiLang={uiLang}
             onClose={() => setSheet(null)}
             onPick={handleGuidePick}
           />
@@ -1081,9 +1151,11 @@ export default function App() {
             theme={theme}
             workerLang={workerLang}
             localLang={localLang}
+            uiLang={uiLang}
             onClose={() => setSheet(null)}
             onSave={handleSaveSettings}
             onThemeChange={setTheme}
+            onOpenUiLang={openUiLangPicker}
             onTextTrial={handleTextTrial}
             onClearChat={handleClearChat}
           />
@@ -1122,6 +1194,7 @@ export default function App() {
             open={sheet === 'shift-log'}
             messages={messages}
             workerLang={workerLang}
+            uiLang={uiLang}
             onClose={() => setSheet(null)}
             onNotify={showToast}
           />

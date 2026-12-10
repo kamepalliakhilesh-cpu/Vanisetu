@@ -86,7 +86,7 @@
 }
 
 :root {
-  --font-body: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Kannada",
+  --font-body: "Noto Sans", "Noto Sans Devanagari", "Noto Sans Telugu", "Noto Sans Tamil", "Noto Sans Kannada",
     "Noto Sans Malayalam", "Noto Sans Gujarati", "Noto Sans Oriya", "Noto Sans Bengali",
     "Segoe UI", system-ui, -apple-system, sans-serif;
   --font-display: "Noto Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
@@ -213,11 +213,49 @@ input {
   background: var(--bg);
 }
 
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
 .brand {
   display: flex;
   align-items: center;
   gap: 9px;
   min-width: 0;
+}
+
+.ui-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 9px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  box-shadow: var(--shadow-subtle);
+  transition: background-color 0.16s var(--ease), transform 0.14s var(--ease);
+}
+
+.ui-lang-btn:hover {
+  background: var(--surface-raised);
+}
+
+.ui-lang-btn:active {
+  transform: scale(0.96);
+}
+
+.ui-lang-btn-tag {
+  display: none;
+  font-size: 11px;
+  letter-spacing: 0.02em;
 }
 
 .brand-logo {

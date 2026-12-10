@@ -79,33 +79,33 @@ interface SlotRule {
 const SLOT_RULES: Record<string, SlotRule> = {
   'daily-wage-confirm': {
     defaultNumber: '500',
-    textPattern: /पाँच सौ|पांच सौ|500|৫০০|ஐநூறு|ಐನೂರು|അഞ്ഞൂറ്|पाचशे|પાંચસો/g,
-    phonPattern: /paanch sau|paansho|ainooru|anjooru|paachshe|paanso/gi,
+    textPattern: /पाँच सौ|पांच सौ|500|৫০০|ஐநூறு|ఐదు వందల[ు]?|ಐನೂರು|അഞ്ഞൂറ്|पाचशे|પાંચસો|five hundred/gi,
+    phonPattern: /paanch sau|paansho|ainooru|aidu vandalu|anjooru|paachshe|paanso|five hundred/gi,
   },
   'pay-overtime-check': {
     defaultNumber: '500',
-    textPattern: /पाँच सौ|पांच सौ|500|৫০০|ஐநூறு|ಐನೂರು|അഞ്ഞൂറ്|पाचशे|પાંચસો/g,
-    phonPattern: /paanch sau|paansho|ainooru|anjooru|paachshe|paanso/gi,
+    textPattern: /पाँच सौ|पांच सौ|500|৫০০|ஐநூறு|ఐదు వందల[ు]?|ಐನೂರು|അഞ്ഞൂറ്|पाचशे|પાંચસો|five hundred/gi,
+    phonPattern: /paanch sau|paansho|ainooru|aidu vandalu|anjooru|paachshe|paanso|five hundred/gi,
   },
   'pay-wage-ot-upi': {
     defaultNumber: '750',
-    textPattern: /750/g,
-    phonPattern: /saat sau pachaas|saat sau pachas|saat sau pachaasa/gi,
+    textPattern: /750|seven hundred(?: and)? fifty|ఏడు వందల యాభై/gi,
+    phonPattern: /saat sau pachaas|saat sau pachas|saat sau pachaasa|seven hundred(?: and)? fifty|edu vandala yaabhai/gi,
   },
   'advance-request': {
     defaultNumber: '1000',
-    textPattern: /एक हजार|एक हज़ार|1000|১০০০|ஆயிரம்|ಒಂದು ಸಾವಿರ|ആಯಿರം|एक हजार|એક હજાર/g,
-    phonPattern: /ek hazaar|ek hajar|aayiram|ondu saavira/gi,
+    textPattern: /एक हजार|एक हज़ार|1000|১০০০|ஆயிரம்|ఒక వెయ్యి|వెయ్యి|ಒಂದು ಸಾವಿರ|ആಯಿರം|एक हजार|એક હજાર|one thousand/gi,
+    phonPattern: /ek hazaar|ek hajar|aayiram|oka veyyi|veyyi|ondu saavira|one thousand/gi,
   },
   'deduction-why': {
     defaultNumber: '200',
-    textPattern: /दो सौ|दुई सौ|200|২০০|இருநூறு|ಇನ್ನೂರು|ഇരുനൂറ്|दोनशे|બસો/g,
-    phonPattern: /do sau|duisho|irunooru|innooru|donashe|baso/gi,
+    textPattern: /दो सौ|दुई सौ|200|২০০|இருநூறு|రెండు వందల[ు]?|ಇನ್ನೂರು|ഇരുനൂറ്|दोनशे|બસો|two hundred/gi,
+    phonPattern: /do sau|duisho|irunooru|rendu vandalu|innooru|donashe|baso|two hundred/gi,
   },
   'leave-request': {
     defaultNumber: '2',
-    textPattern: /दो|दू|दुई|দুই|ரெண்டு|ಎರಡು|രണ്ട്|दोन|બે/g,
-    phonPattern: /\b(do|dui|rendu|eradu|randu|don|be)\b/gi,
+    textPattern: /दो|दू|दुई|দুই|ரெண்டு|రెండు|ಎರಡು|രണ്ട്|दोन|બે|\btwo\b/gi,
+    phonPattern: /\b(do|dui|rendu|eradu|randu|don|be|two)\b/gi,
   },
 }
 
@@ -171,9 +171,12 @@ const STOPWORDS = new Set([
   'hai', 'hain', 'hoon', 'mein', 'se', 'ko', 'ka', 'ki', 'ke', 'aur', 'bahut', 'aaj', 'kya', 'nahi', 'nahin', 'mausam',
   // English
   'the', 'is', 'am', 'are', 'was', 'were', 'a', 'an', 'in', 'on', 'of', 'to', 'for', 'and', 'or',
-  'my', 'i', 'me', 'we', 'you', 'this', 'that', 'very', 'today', 'nice', 'good', 'weather',
+  'my', 'i', 'me', 'we', 'you', 'it', 'this', 'that', 'very', 'today', 'nice', 'good', 'fine',
+  'sunny', 'rainy', 'hello', 'hi', 'hey', 'weather',
   // Tamil
   'இது', 'அது', 'நான்', 'நீங்க', 'என்', 'எனக்கு', 'இன்று', 'இன்னிக்கு', 'மிகவும்', 'நல்லா', 'நன்றாக', 'உள்ளது', 'இருக்கு', 'ரொம்ப', 'வானிலை',
+  // Telugu
+  'ఇది', 'అది', 'నేను', 'మీరు', 'నా', 'నాకు', 'ఈరోజు', 'చాలా', 'మంచి', 'బాగుంది', 'ఉంది', 'వాతావరణం',
   // Kannada
   'ಇದು', 'ಅದು', 'ನಾನು', 'ನೀವು', 'ನನ್ನ', 'ನಂಗೆ', 'ಇಂದು', 'ತುಂಬಾ', 'ಚೆನ್ನಾಗಿ', 'ಒಳ್ಳೆಯ', 'ಇದೆ', 'ಹವಾಮಾನ',
   // Malayalam
@@ -231,7 +234,7 @@ export function findOfflineRankedMatches(
   if (!input) return []
   const inputTokens = new Set(input.split(' ').filter(Boolean))
   const sourceSide = LANGUAGES[sourceLang].side
-  const sourceCandidates = ALL_LANGS.filter((lang) => LANGUAGES[lang].side === sourceSide)
+  const sourceCandidates = ALL_LANGS.filter((lang) => LANGUAGES[lang].side === sourceSide || lang === sourceLang)
 
   const matches: OfflineMatch[] = []
 
@@ -273,7 +276,7 @@ export function findOfflineMatch(text: string, sourceLang: LangCode): OfflineMat
   return findOfflineRankedMatches(text, sourceLang, 1)[0] ?? null
 }
 
-const CLAUSE_SPLITTER = /\s*(?:,|;|\b(?:and|aur|ebong|ar|marrum|mattu|oppam|aani|ane)\b|और|आ|तथा|এবং|আর|மற்றும்|ಮತ್ತು|ഒപ്പം|आणि|અને)\s+/iu
+const CLAUSE_SPLITTER = /\s*(?:,|;|\b(?:and|aur|ebong|ar|marrum|mariyu|mattu|oppam|aani|ane)\b|और|आ|तथा|এবং|আর|மற்றும்|మరియు|ఇంకా|ಮತ್ತು|ഒപ്പം|आणि|અને)\s+/iu
 
 function findCompoundClauseMatch(
   cleanText: string,
@@ -496,7 +499,7 @@ function parseAiEntities(raw: unknown): FieldEntities | undefined {
   return Object.keys(out).length ? out : undefined
 }
 
-const UPI_PATTERN = /\bupi\b|यूपीआई|यूपीआय|ಯುಪಿಐ|യുപിഐ|யூபிஐ|ইউপিআই|ୟୁପିଆଇ|યુપીઆઈ/iu
+const UPI_PATTERN = /\bupi\b|यूपीआई|यूपीआय|ಯುಪಿಐ|യുപിഐ|யூபிஐ|యూపీఐ|ইউপিআই|ୟୁପିଆଇ|યુપીઆઈ/iu
 
 /**
  * AI translations occasionally sound fluent while dropping the number or

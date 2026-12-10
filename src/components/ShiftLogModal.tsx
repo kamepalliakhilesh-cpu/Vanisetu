@@ -30,6 +30,7 @@ interface ShiftLogModalProps {
   open: boolean
   messages: ChatMessage[]
   workerLang: LangCode
+  uiLang: LangCode
   onClose: () => void
   onNotify: (message: string, tone: 'success' | 'info' | 'warning') => void
 }
@@ -40,7 +41,7 @@ function formatClock(timestamp: number): string {
   return new Date(timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
-export function ShiftLogModal({ open, messages, workerLang, onClose, onNotify }: ShiftLogModalProps) {
+export function ShiftLogModal({ open, messages, workerLang, uiLang, onClose, onNotify }: ShiftLogModalProps) {
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const [speakingSummary, setSpeakingSummary] = useState(false)
 
@@ -55,7 +56,7 @@ export function ShiftLogModal({ open, messages, workerLang, onClose, onNotify }:
   }, [open])
 
   const summary = summarizeShiftLedger(messages)
-  const ui = UI_STRINGS[workerLang]
+  const ui = UI_STRINGS[uiLang]
   const uncategorized = messages.filter((message) => !message.category)
   const displayAmount = summary.confirmedAmountInr || summary.latestPayInr
 

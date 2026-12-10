@@ -22,6 +22,10 @@ export const NO_MATCH: Record<LangCode, { text: string; phon: string }> = {
     text: 'எனக்கு சரியா புரியல. திரும்ப சொல்லுங்க, இல்லை கீழே படத்தை தொட்டு சொல்லுங்க.',
     phon: 'Enakku sariya puriyala. Thirumba sollunga, illai keezhe padathai thottu sollunga.',
   },
+  tel: {
+    text: 'నాకు సరిగ్గా అర్థం కాలేదు. మళ్ళీ చెప్పండి, లేదా కింద ఉన్న చిత్రాన్ని నొక్కండి.',
+    phon: 'Naaku sarigga artham kaaledu. Malli cheppandi, leda kinda unna chitraanni nokkandi.',
+  },
   kan: {
     text: 'ನಂಗೆ ಸರಿಯಾಗಿ ಅರ್ಥ ಆಗಲಿಲ್ಲ. ಇನ್ನೊಮ್ಮೆ ಹೇಳಿ, ಅಥವಾ ಕೆಳಗಿನ ಚಿತ್ರ ಒತ್ತಿ.',
     phon: 'Nange sariyagi artha aagalilla. Innomme heli, athava kelagina chitra otti.',
@@ -37,5 +41,9 @@ export const NO_MATCH: Record<LangCode, { text: string; phon: string }> = {
   guj: {
     text: 'મને સરખું સમજાયું નહીં. ફરી બોલો, અથવા નીચે ચિત્ર દબાવો.',
     phon: 'Mane sarkhu samjayu nahi. Fari bolo, athava niche chitra dabavo.',
+  },
+  eng: {
+    text: 'I did not catch that clearly. Please speak again, or tap a picture card below.',
+    phon: 'I did not catch that clearly. Please speak again, or tap a picture card below.',
   },
 }

@@ -1,4 +1,4 @@
-import type { LangCode } from '../data/languages'
+import { ALL_LANGS, type LangCode } from '../data/languages'
 import type { ChatMessage } from './chat'
 import type { ApiSettings } from './translate'
 
@@ -22,6 +22,7 @@ export type ThemeMode = 'light' | 'dark'
 export interface Prefs {
   workerLang: LangCode
   localLang: LangCode
+  uiLang: LangCode
   flipped: boolean
   theme: ThemeMode
 }
@@ -29,6 +30,7 @@ export interface Prefs {
 export const DEFAULT_PREFS: Prefs = {
   workerLang: 'bho',
   localLang: 'tam',
+  uiLang: 'eng',
   flipped: false,
   theme: 'light',
 }
@@ -75,14 +77,13 @@ export function saveSettings(settings: ApiSettings): void {
 export function loadPrefs(): Prefs {
   const stored = readJson<Partial<Prefs>>(PREFS_KEY)
   if (!stored) return DEFAULT_PREFS
-  const workerLang = ['bho', 'hin', 'ori', 'ben'].includes(stored.workerLang ?? '')
-    ? (stored.workerLang as LangCode)
-    : DEFAULT_PREFS.workerLang
-  const localLang = ['tam', 'kan', 'mal', 'mar', 'guj'].includes(stored.localLang ?? '')
-    ? (stored.localLang as LangCode)
-    : DEFAULT_PREFS.localLang
+  const isLang = (code: unknown): code is LangCode =>
+    typeof code === 'string' && ALL_LANGS.includes(code as LangCode)
+  const workerLang = isLang(stored.workerLang) ? stored.workerLang : DEFAULT_PREFS.workerLang
+  const localLang = isLang(stored.localLang) ? stored.localLang : DEFAULT_PREFS.localLang
+  const uiLang = isLang(stored.uiLang) ? stored.uiLang : DEFAULT_PREFS.uiLang
   const theme: ThemeMode = stored.theme === 'dark' ? 'dark' : 'light'
-  return { workerLang, localLang, flipped: Boolean(stored.flipped), theme }
+  return { workerLang, localLang, uiLang, flipped: Boolean(stored.flipped), theme }
 }
 
 export function savePrefs(prefs: Prefs): void {

@@ -15,6 +15,7 @@ interface GuidesSheetProps {
   open: boolean
   workerLang: LangCode
   localLang: LangCode
+  uiLang: LangCode
   onClose: () => void
   onPick: (scenarioId: string) => void
 }
@@ -25,7 +26,7 @@ const TABS: Array<{ key: GuideCategory; icon: typeof HardHat }> = [
   { key: 'pay', icon: IndianRupee },
 ]
 
-export function GuidesSheet({ open, workerLang, localLang, onClose, onPick }: GuidesSheetProps) {
+export function GuidesSheet({ open, workerLang, localLang, uiLang, onClose, onPick }: GuidesSheetProps) {
   const [tab, setTab] = useState<GuideCategory>('work')
   const closeRef = useRef<HTMLButtonElement | null>(null)
   const worker = LANGUAGES[workerLang]
@@ -40,7 +41,7 @@ export function GuidesSheet({ open, workerLang, localLang, onClose, onPick }: Gu
 
   const guides = GUIDE_SCENARIOS.filter((scenario) => scenario.category === tab)
   const meta = CATEGORY_META[tab]
-  const ui = UI_STRINGS[workerLang]
+  const ui = UI_STRINGS[uiLang]
 
   return (
     <BottomSheet

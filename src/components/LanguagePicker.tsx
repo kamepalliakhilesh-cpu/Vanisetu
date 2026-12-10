@@ -3,12 +3,14 @@ import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { ChevronDown } from 'lucide-react'
 import { LABOUR_LANGS, LOCAL_LANGS, LANGUAGES, type LangCode, type Side } from '../data/languages'
+import { UI_STRINGS } from '../data/uiStrings'
 import { EASE_OUT, SPRING_TACTILE } from './MotionProvider'
 import { hapticTap } from '../lib/haptics'
 
 interface LanguagePickerProps {
   side: Side
   selectedLang: LangCode
+  uiLang: LangCode
   open: boolean
   disabled: boolean
   align?: 'left' | 'right'
@@ -22,6 +24,7 @@ interface LanguagePickerProps {
 export function LanguagePicker({
   side,
   selectedLang,
+  uiLang,
   open,
   disabled,
   align = 'left',
@@ -32,9 +35,44 @@ export function LanguagePicker({
   onChange,
 }: LanguagePickerProps) {
   const wrapRef = useRef<HTMLDivElement | null>(null)
-  const languages = side === 'labour' ? LABOUR_LANGS : LOCAL_LANGS
+  const primaryLangs = side === 'labour' ? LABOUR_LANGS : LOCAL_LANGS
+  const secondaryLangs = side === 'labour' ? LOCAL_LANGS : LABOUR_LANGS
   const current = LANGUAGES[selectedLang]
   const roleLabel = side === 'labour' ? 'Worker' : 'Local'
+  const ui = UI_STRINGS[uiLang]
+
+  const renderOption = (code: LangCode) => {
+    const item = LANGUAGES[code]
+    const selected = code === selectedLang
+    return (
+      <button
+        key={code}
+        type="button"
+        role="option"
+        aria-selected={selected}
+        className={`lang-pill ${selected ? 'is-selected' : ''}`}
+        aria-label={`${item.name}, ${item.native}${selected ? ', selected' : ''}`}
+        onClick={() => {
+          void hapticTap('light')
+          onChange(code)
+          onClose()
+        }}
+      >
+        {selected && (
+          <m.span
+            layoutId={`lang-pill-${side}-${layoutScope}`}
+            className="lang-pill-bg"
+            transition={SPRING_TACTILE}
+            aria-hidden="true"
+          />
+        )}
+        <span className="lang-pill-content">
+          <span className="lang-native">{item.native}</span>
+          <span className="lang-english">{item.name}</span>
+        </span>
+      </button>
+    )
+  }
 
   useEffect(() => {
     if (!open) return
@@ -85,40 +123,13 @@ export function LanguagePicker({
             exit={{ opacity: 0, y: dropDown ? -4 : 4, scale: 0.97 }}
             transition={{ duration: 0.14, ease: EASE_OUT }}
           >
-            <div className="lang-popover-head">{roleLabel} speaks</div>
+            <div className="lang-popover-head">
+              {roleLabel} {ui.speakerSpeaksSuffix}
+            </div>
             <div className="lang-popover-list">
-              {languages.map((code) => {
-                const item = LANGUAGES[code]
-                const selected = code === selectedLang
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    className={`lang-pill ${selected ? 'is-selected' : ''}`}
-                    aria-label={`${item.name}, ${item.native}${selected ? ', selected' : ''}`}
-                    onClick={() => {
-                      void hapticTap('light')
-                      onChange(code)
-                      onClose()
-                    }}
-                  >
-                    {selected && (
-                      <m.span
-                        layoutId={`lang-pill-${side}-${layoutScope}`}
-                        className="lang-pill-bg"
-                        transition={SPRING_TACTILE}
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span className="lang-pill-content">
-                      <span className="lang-native">{item.native}</span>
-                      <span className="lang-english">{item.name}</span>
-                    </span>
-                  </button>
-                )
-              })}
+              {primaryLangs.map(renderOption)}
+              <div className="lang-popover-subhead">{ui.otherLanguagesLabel}</div>
+              {secondaryLangs.map(renderOption)}
             </div>
           </m.div>
         )}
