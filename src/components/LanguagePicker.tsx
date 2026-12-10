@@ -10,6 +10,8 @@ import { hapticTap } from '../lib/haptics'
 interface LanguagePickerProps {
   side: Side
   selectedLang: LangCode
+  /** Language used by the opposite speaker; blocked so both sides cannot pick the same one. */
+  excludeLang?: LangCode
   uiLang: LangCode
   open: boolean
   disabled: boolean
@@ -24,6 +26,7 @@ interface LanguagePickerProps {
 export function LanguagePicker({
   side,
   selectedLang,
+  excludeLang,
   uiLang,
   open,
   disabled,
@@ -44,15 +47,20 @@ export function LanguagePicker({
   const renderOption = (code: LangCode) => {
     const item = LANGUAGES[code]
     const selected = code === selectedLang
+    const blocked = Boolean(excludeLang && code === excludeLang && !selected)
     return (
       <button
         key={code}
         type="button"
         role="option"
         aria-selected={selected}
-        className={`lang-pill ${selected ? 'is-selected' : ''}`}
-        aria-label={`${item.name}, ${item.native}${selected ? ', selected' : ''}`}
+        aria-disabled={blocked || undefined}
+        disabled={blocked}
+        className={`lang-pill ${selected ? 'is-selected' : ''} ${blocked ? 'is-blocked' : ''}`}
+        title={blocked ? 'Already the other speaker’s language' : undefined}
+        aria-label={`${item.name}, ${item.native}${selected ? ', selected' : ''}${blocked ? ', unavailable: other speaker' : ''}`}
         onClick={() => {
+          if (blocked) return
           void hapticTap('light')
           onChange(code)
           onClose()

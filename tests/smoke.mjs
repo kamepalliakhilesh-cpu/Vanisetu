@@ -98,7 +98,67 @@ async function openSettingsViaHold(page) {
   await page.mouse.down()
   await page.waitForTimeout(880)
   await page.mouse.up()
-  await page.waitForSelector('.settings-panel')
+  await page.waitForFunction(() => document.querySelectorAll('.settings-panel').length === 1)
+  // Let the sheet finish its enter transition so the trial input keeps the
+  // state we type into (never a panel that is on its way out).
+  await page.waitForTimeout(300)
+}
+
+/**
+ * Wait for a card appended after `before` that matches a text needle and/or a
+ * selector, then return that exact card. Tests use this instead of asserting an
+ * absolute global card count, which is brittle when a delayed turn lands first.
+ */
+async function waitForNewCard(page, before, { needle = '', selector = '' } = {}, timeout = 15000) {
+  let handle
+  try {
+    handle = await page.waitForFunction(
+      ({ before: start, needle: text, selector: sel }) => {
+        const cards = Array.from(document.querySelectorAll('.chat-card'))
+        for (let index = start; index < cards.length; index += 1) {
+          const card = cards[index]
+          if (sel && !card.querySelector(sel)) continue
+          if (text) {
+            const content = Array.from(card.querySelectorAll('.translation-text'))
+              .map((node) => node.textContent ?? '')
+              .join(' ')
+            if (!content.includes(text)) continue
+          }
+          return index
+        }
+        return false
+      },
+      { before, needle, selector },
+      { timeout },
+    )
+  } catch (error) {
+    const count = await page.locator('.chat-card').count()
+    const lastCard = count
+      ? (await page.locator('.chat-card').last().innerText()).replace(/\s+/g, ' ').slice(0, 400)
+      : '(no cards)'
+    throw new Error(
+      `${error.message}\nneedle=${needle || '-'} selector=${selector || '-'} cardsBefore=${before} cardsNow=${count}\nlastCard=${lastCard}`,
+    )
+  }
+  const index = await handle.jsonValue()
+  return page.locator('.chat-card').nth(index)
+}
+
+/**
+ * Fill the assessor text trial and submit it by clicking Try once React has
+ * committed the typed value. Using the button avoids the Enter-before-commit
+ * race that occasionally swallowed a submission; the dedicated "Enter runs
+ * text trial" check still covers the keyboard path.
+ */
+async function submitTextTrial(page, text) {
+  const input = page.locator('input[aria-label="Text trial input"]')
+  await input.fill(text)
+  await page.waitForFunction(() => {
+    const button = document.querySelector('.trial-go')
+    return button instanceof HTMLButtonElement && !button.disabled
+  })
+  await page.locator('.trial-go').click()
+  await page.waitForFunction(() => !document.querySelector('.settings-panel'), null, { timeout: 5000 })
 }
 
 try {
@@ -121,7 +181,12 @@ try {
   await page.locator('.intro-cta-primary').waitFor({ state: 'visible', timeout: 5000 })
   await page.locator('.intro-cta-primary').click()
   await page.waitForSelector('.intro-picker-view', { timeout: 5000 })
-  check('start speaking opens 11-language popup over intro', (await page.locator('.intro-lang-tile').count()) === 11)
+  check(
+    'start speaking opens 11-language popup over intro',
+    (await page.locator('.intro-lang-tile').count()) === 11 &&
+      (await page.locator('.intro-lang-grid[role="group"]').count()) === 1 &&
+      (await page.locator('.intro-modal-card [role="option"], .intro-modal-card [role="listbox"]').count()) === 0,
+  )
   await page.locator('.intro-lang-tile-main').filter({ hasText: 'తెలుగు' }).click()
   await page.waitForFunction(
     () => !document.querySelector('.intro-modal-card') && !document.querySelector('#intro-stage'),
@@ -423,17 +488,13 @@ try {
   })
   await openSettingsViaHold(page)
   const cardsBeforeAi = await page.locator('.chat-card').count()
-  const aiTrialInput = page.locator('input[aria-label="Text trial input"]')
-  await aiTrialInput.fill('मुझे सेफ्टी हेलमेट चाहिए')
-  await aiTrialInput.press('Enter')
-  await page.waitForFunction((before) => document.querySelectorAll('.chat-card').length === before + 1, cardsBeforeAi, {
-    timeout: 15000,
-  })
-  const aiTranslation = await page.locator('.chat-card .translation-text').last().innerText()
+  await submitTextTrial(page, 'मुझे सेफ्टी हेलमेट चाहिए')
+  const aiCard = await waitForNewCard(page, cardsBeforeAi, { needle: 'சேஃப்டி' }, 20000)
+  const aiTranslation = await aiCard.locator('.translation-text').innerText()
   check('AI success translation is shown', aiTranslation.includes('சேஃப்டி ஹெல்மெட்'), aiTranslation)
-  check('AI card has no fallback note', (await page.locator('.card-api-note').count()) === 0)
+  check('AI card has no fallback note', (await aiCard.locator('.card-api-note').count()) === 0)
   check('AI request includes conversation history', JSON.stringify(aiBodies[0]).includes('Recent conversation:'))
-  check('AI card renders structured entity pills', (await page.locator('.chat-card').last().locator('.field-entity-pill').count()) >= 2)
+  check('AI card renders structured entity pills', (await aiCard.locator('.field-entity-pill').count()) >= 2)
   await page.unroute('**/chat/completions')
 
   await page.route('**/chat/completions', (route) =>
@@ -451,6 +512,10 @@ try {
   await openSettingsViaHold(page)
   const trialInput = page.locator('input[aria-label="Text trial input"]')
   await trialInput.fill('मुझे सेफ्टी हेलमेट चाहिए')
+  await page.waitForFunction(() => {
+    const button = document.querySelector('.trial-go')
+    return button instanceof HTMLButtonElement && !button.disabled
+  })
   await trialInput.press('Enter')
   await page.waitForFunction(() => !document.querySelector('.settings-panel'), null, { timeout: 5000 })
   check('Enter runs text trial', (await page.locator('.settings-panel').count()) === 0)
@@ -541,24 +606,27 @@ try {
   /* Slot-preserving, spoken number words, compound & Hinglish ------- */
   console.log('\n== slot preservation, spoken words & Hinglish matching ==')
   await openSettingsViaHold(page)
-  await page.locator('input[aria-label="Text trial input"]').fill('आज की दिहाड़ी सात सौ पचास रुपये है')
-  await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 3, null, { timeout: 5000 })
-  const wageCardText = await page.locator('.chat-card .translation-text').last().innerText()
+  const cardsBeforeWage = await page.locator('.chat-card').count()
+  await submitTextTrial(page, 'आज की दिहाड़ी सात सौ पचास रुपये है')
+  const wageCard = await waitForNewCard(page, cardsBeforeWage, { needle: '750' })
+  const wageCardText = await wageCard.locator('.translation-text').innerText()
   check('offline translation parses spoken Hindi number words (750)', wageCardText.includes('750'), wageCardText)
 
   await openSettingsViaHold(page)
-  await page.locator('input[aria-label="Text trial input"]').fill('मुझे दो दिन की छुट्टी और 1000 रुपये एडवांस चाहिए')
-  await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 4, null, { timeout: 5000 })
-  const compoundText = await page.locator('.chat-card .translation-text').last().innerText()
-  check('compound offline input preserves both leave and advance', compoundText.includes('லீவ்') && compoundText.includes('முன்பணம்'), compoundText)
+  const cardsBeforeCompound = await page.locator('.chat-card').count()
+  await submitTextTrial(page, 'मुझे दो दिन की छुट्टी और 1000 रुपये एडवांस चाहिए')
+  const compoundCard = await waitForNewCard(page, cardsBeforeCompound, { needle: 'முன்பணம்' })
+  const compoundText = await compoundCard.locator('.translation-text').innerText()
+  check(
+    'compound offline input preserves two days leave and the 1000 advance',
+    compoundText.includes('லீவ்') && compoundText.includes('முன்பணம்') && compoundText.includes('ஆயிரம்'),
+    compoundText,
+  )
 
   await openSettingsViaHold(page)
-  await page.locator('input[aria-label="Text trial input"]').fill('seene mein dard aur saans mein dikkat')
-  await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 5, null, { timeout: 5000 })
-  const chestCard = page.locator('.chat-card').last()
+  const cardsBeforeChest = await page.locator('.chat-card').count()
+  await submitTextTrial(page, 'seene mein dard aur saans mein dikkat')
+  const chestCard = await waitForNewCard(page, cardsBeforeChest, { needle: 'ஆஸ்பத்திரி' })
   const chestText = await chestCard.locator('.translation-text').innerText()
   check('Hinglish urgent symptom matches Tamil hospital advice', chestText.includes('ஆஸ்பத்திரி'), chestText)
   check('Hinglish urgent symptom is confident match', (await chestCard.locator('.card-warning').count()) === 0)
@@ -568,10 +636,10 @@ try {
   await selectLang(page, 'Worker', 'English')
   await selectLang(page, 'Local', 'తెలుగు')
   await openSettingsViaHold(page)
-  await page.locator('input[aria-label="Text trial input"]').fill('Today daily wage is 850 rupees')
-  await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 6, null, { timeout: 5000 })
-  const enTelWage = await page.locator('.chat-card .translation-text').last().innerText()
+  const cardsBeforeEnTel = await page.locator('.chat-card').count()
+  await submitTextTrial(page, 'Today daily wage is 850 rupees')
+  const enTelCard = await waitForNewCard(page, cardsBeforeEnTel, { needle: 'కూలి' })
+  const enTelWage = await enTelCard.locator('.translation-text').innerText()
   check('English to Telugu preserves 850 wage slot', enTelWage.includes('కూలి') && enTelWage.includes('850'), enTelWage)
   await page.waitForFunction(() => window.__spoken.at(-1)?.lang === 'te-IN', null, { timeout: 5000 })
   check('English to Telugu speaks aloud in te-IN', true)
@@ -582,11 +650,11 @@ try {
   console.log('\n== confirmation guard (never auto-speak guess) ==')
   await openSettingsViaHold(page)
   const spokenBeforeAmbiguous = await page.evaluate(() => window.__spoken.length)
-  await page.locator('input[aria-label="Text trial input"]').fill('bhai kal kaam par aana hai')
-  await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 7, null, { timeout: 5000 })
+  const cardsBeforeAmbiguous = await page.locator('.chat-card').count()
+  await submitTextTrial(page, 'bhai kal kaam par aana hai')
+  const guessCard = await waitForNewCard(page, cardsBeforeAmbiguous, { selector: '.confirm-guess-box' })
   await page.waitForTimeout(350)
-  check('medium-confidence guess renders Did you mean card', (await page.locator('.confirm-guess-box').count()) === 1)
+  check('medium-confidence guess renders Did you mean card', (await guessCard.locator('.confirm-guess-box').count()) === 1)
   check('guessed scenario is NOT auto-spoken', (await page.evaluate(() => window.__spoken.length)) === spokenBeforeAmbiguous)
   await page.locator('.confirm-guess-btn').first().click()
   await page.waitForFunction(() => !document.querySelector('.confirm-guess-box'), null, { timeout: 5000 })
@@ -595,11 +663,11 @@ try {
 
   await openSettingsViaHold(page)
   const spokenBeforeNoMatch = await page.evaluate(() => window.__spoken.length)
-  await page.locator('input[aria-label="Text trial input"]').fill('आज मौसम बहुत अच्छा है')
-  await page.locator('input[aria-label="Text trial input"]').press('Enter')
-  await page.waitForFunction(() => document.querySelectorAll('.chat-card').length === 8, null, { timeout: 5000 })
+  const cardsBeforeNoMatch = await page.locator('.chat-card').count()
+  await submitTextTrial(page, 'आज मौसम बहुत अच्छा है')
+  const noMatchCard = await waitForNewCard(page, cardsBeforeNoMatch, { selector: '.card-warning' })
   await page.waitForTimeout(350)
-  check('unrelated chitchat triggers polite no-match warning', (await page.locator('.chat-card').last().locator('.card-warning').count()) === 1)
+  check('unrelated chitchat triggers polite no-match warning', (await noMatchCard.locator('.card-warning').count()) === 1)
   check('no-match chitchat is NOT auto-spoken', (await page.evaluate(() => window.__spoken.length)) === spokenBeforeNoMatch)
 
   /* 15s Wispr Hero Beat inside Simulate modal ---------------------- */

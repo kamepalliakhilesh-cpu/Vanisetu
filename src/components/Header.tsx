@@ -90,7 +90,7 @@ export function Header({
             onOpenUiLang()
           }}
           title={`${ui.changeUiLang}: ${currentUiLang.native} (${currentUiLang.name})`}
-          aria-label={`Change app language — current ${currentUiLang.name}`}
+          aria-label={`${ui.changeUiLang} — ${currentUiLang.native}`}
         >
           <Globe size={13} aria-hidden="true" />
           <span className="ui-lang-btn-name">{currentUiLang.native}</span>

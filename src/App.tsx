@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { Header } from './components/Header'
 import { TalkZone } from './components/TalkZone'
 import { VoiceDock } from './components/VoiceDock'
@@ -113,6 +113,7 @@ export default function App() {
     return true
   })
   const [langPickerOpen, setLangPickerOpen] = useState(false)
+  const [introReplaySignal, setIntroReplaySignal] = useState(0)
   const [settings, setSettings] = useState<ApiSettings>(loadSettings)
   const [messages, setMessages] = useState<ChatMessage[]>(loadMessages)
   const [listeningSide, setListeningSide] = useState<Side | null>(null)
@@ -165,6 +166,10 @@ export default function App() {
   const aiReady = Boolean(settings.apiKey.trim()) || aiProxy
   const wisprReady = (Boolean(settings.wisprKey.trim()) || wisprProxy) && !wisprBypassed
   const whisperReady = Boolean(settings.speechKey.trim()) || whisperProxy
+
+  useEffect(() => {
+    document.documentElement.lang = LANGUAGES[uiLang].recognitionLocale
+  }, [uiLang])
 
   const markOnboarded = () => {
     if (!needsOnboarding) return
@@ -546,11 +551,13 @@ export default function App() {
 
   const changeWorkerLang = (lang: LangCode) => {
     if (talkRef.current || processingSide || demoRunning) return
+    if (lang === localLang) return
     setWorkerLang(lang)
   }
 
   const changeLocalLang = (lang: LangCode) => {
     if (talkRef.current || processingSide || demoRunning) return
+    if (lang === workerLang) return
     setLocalLang(lang)
   }
 
@@ -624,6 +631,7 @@ export default function App() {
   const handleReplayIntro = () => {
     setLangPickerOpen(false)
     setIntroVisible(true)
+    setIntroReplaySignal((n) => n + 1)
   }
 
   const openSimulate = () => {
@@ -999,6 +1007,15 @@ export default function App() {
 
   const talkDisabled = demoRunning || Boolean(processingSide) || emergencyOpen || introVisible || langPickerOpen
 
+  const openIntroLangPicker = useCallback(() => {
+    setLangPickerOpen(true)
+  }, [])
+
+  const exploreIntroVoices = useCallback(() => {
+    setLangPickerOpen(true)
+    if (tts.isSupported()) void tts.speak(UI_STRINGS[uiLang].emptyHeadline, uiLang)
+  }, [uiLang])
+
   const chatFeed = (
     <ChatFeed
       messages={messages}
@@ -1118,9 +1135,10 @@ export default function App() {
       <IntroStage
         open={introVisible}
         suppressAutoPrompt={langPickerOpen}
-        onStartSpeaking={() => setLangPickerOpen(true)}
-        onExploreVoices={() => setLangPickerOpen(true)}
-        onAutoPromptLang={() => setLangPickerOpen(true)}
+        replaySignal={introReplaySignal}
+        onStartSpeaking={openIntroLangPicker}
+        onExploreVoices={exploreIntroVoices}
+        onAutoPromptLang={openIntroLangPicker}
       />
 
       <IntroLanguageModal

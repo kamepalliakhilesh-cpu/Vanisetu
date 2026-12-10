@@ -92,7 +92,7 @@
   overflow-y: auto;
   background: var(--intro-bg);
   color: var(--intro-ink);
-  font-family: "Instrument Sans", var(--font-body);
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -296,7 +296,7 @@
 
 .intro-wordmark {
   margin: 0;
-  font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
+  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(40px, 7.5vw, 56px);
   line-height: 1.08;
   letter-spacing: -0.5px;

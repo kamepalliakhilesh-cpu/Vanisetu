@@ -221,6 +221,13 @@
   background: var(--surface-raised);
 }
 
+.lang-pill.is-blocked,
+.lang-pill.is-blocked:hover {
+  background: transparent;
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .lang-pill-bg {
   position: absolute;
   inset: 0;
@@ -387,6 +394,9 @@
   font-weight: 700;
   opacity: 1;
   white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .talk-button-wave {

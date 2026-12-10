@@ -16,6 +16,10 @@
 }
 
 @media (max-width: 480px) {
+  .brand-copy {
+    display: none;
+  }
+
   .ui-lang-btn-name {
     display: none;
   }

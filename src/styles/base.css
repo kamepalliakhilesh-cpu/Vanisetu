@@ -265,6 +265,7 @@ input {
 
 .brand-copy {
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: baseline;
   gap: 6px;
@@ -277,6 +278,8 @@ input {
   letter-spacing: -0.025em;
   color: var(--ink);
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .brand-hindi {

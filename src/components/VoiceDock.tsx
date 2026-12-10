@@ -107,6 +107,7 @@ export function VoiceDock({
               <LanguagePicker
                 side="labour"
                 selectedLang={workerLang}
+                excludeLang={localLang}
                 uiLang={uiLang}
                 open={openPicker === 'labour'}
                 disabled={disabled}
@@ -120,6 +121,7 @@ export function VoiceDock({
               <LanguagePicker
                 side="local"
                 selectedLang={localLang}
+                excludeLang={workerLang}
                 uiLang={uiLang}
                 open={openPicker === 'local'}
                 disabled={disabled}

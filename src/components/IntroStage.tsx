@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { AnimatePresence, useReducedMotion } from 'motion/react'
 import * as m from 'motion/react-m'
 import { Globe, Mic, RotateCcw } from 'lucide-react'
@@ -9,6 +9,8 @@ interface IntroStageProps {
   open: boolean
   /** Auto-open the UI language popup shortly after the bounce settles unless user interacts first. */
   suppressAutoPrompt: boolean
+  /** Increment to replay the bounce from outside the stage (e.g. the language modal). */
+  replaySignal?: number
   onStartSpeaking: () => void
   onExploreVoices: () => void
   onAutoPromptLang: () => void
@@ -19,14 +21,24 @@ const AUTO_LANG_POPUP_MS = 2900
 export function IntroStage({
   open,
   suppressAutoPrompt,
+  replaySignal = 0,
   onStartSpeaking,
   onExploreVoices,
   onAutoPromptLang,
 }: IntroStageProps) {
   const prefersReducedMotion = useReducedMotion()
   const stageRef = useRef<HTMLElement | null>(null)
-  const [playNonce, setPlayNonce] = useState(0)
   const [replayingManually, setReplayingManually] = useState(false)
+
+  const runReplay = useCallback(() => {
+    setReplayingManually(true)
+    const stage = stageRef.current
+    if (stage) {
+      stage.classList.remove('is-playing')
+      void stage.offsetWidth
+      stage.classList.add('is-playing')
+    }
+  }, [])
 
   useEffect(() => {
     if (!open || suppressAutoPrompt || replayingManually) return
@@ -35,18 +47,20 @@ export function IntroStage({
       onAutoPromptLang()
     }, delay)
     return () => window.clearTimeout(timer)
-  }, [open, suppressAutoPrompt, replayingManually, prefersReducedMotion, onAutoPromptLang, playNonce])
+  }, [open, suppressAutoPrompt, replayingManually, prefersReducedMotion, onAutoPromptLang])
+
+  useEffect(() => {
+    if (!replaySignal) return
+    runReplay()
+  }, [replaySignal, runReplay])
+
+  useEffect(() => {
+    if (!open) setReplayingManually(false)
+  }, [open])
 
   const handleReplay = () => {
     void hapticTap('light')
-    setReplayingManually(true)
-    const stage = stageRef.current
-    if (stage) {
-      stage.classList.remove('is-playing')
-      void stage.offsetWidth
-      stage.classList.add('is-playing')
-    }
-    setPlayNonce((n) => n + 1)
+    runReplay()
   }
 
   return (
@@ -60,7 +74,7 @@ export function IntroStage({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.24, ease: EASE_OUT }}
         >
-          <main ref={stageRef} id="intro-stage" className="intro-stage is-playing">
+          <section ref={stageRef} id="intro-stage" className="intro-stage is-playing">
             <header className="intro-header anim-header">
               <div className="intro-pill">
                 <span className="intro-pill-dot" aria-hidden="true" />
@@ -152,7 +166,7 @@ export function IntroStage({
             <footer className="intro-footer anim-footer">
               <span className="intro-footer-note">Press Start speaking or Replay intro anytime</span>
             </footer>
-          </main>
+          </section>
         </m.div>
       )}
     </AnimatePresence>

@@ -54,6 +54,7 @@ export function TalkZone({
         <LanguagePicker
           side={side}
           selectedLang={lang}
+          excludeLang={targetLang}
           uiLang={uiLang}
           open={pickerOpen && !listening}
           disabled={disabled || listening}

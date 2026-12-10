@@ -1,4 +1,4 @@
-import { ALL_LANGS, type LangCode } from '../data/languages'
+import { ALL_LANGS, LOCAL_LANGS, type LangCode } from '../data/languages'
 import type { ChatMessage } from './chat'
 import type { ApiSettings } from './translate'
 
@@ -80,8 +80,14 @@ export function loadPrefs(): Prefs {
   const isLang = (code: unknown): code is LangCode =>
     typeof code === 'string' && ALL_LANGS.includes(code as LangCode)
   const workerLang = isLang(stored.workerLang) ? stored.workerLang : DEFAULT_PREFS.workerLang
-  const localLang = isLang(stored.localLang) ? stored.localLang : DEFAULT_PREFS.localLang
+  let localLang = isLang(stored.localLang) ? stored.localLang : DEFAULT_PREFS.localLang
   const uiLang = isLang(stored.uiLang) ? stored.uiLang : DEFAULT_PREFS.uiLang
+  // A conversation needs two different languages; older builds could persist the
+  // same code on both sides, which makes translation a silent no-op.
+  if (localLang === workerLang) {
+    localLang =
+      LOCAL_LANGS.find((code) => code !== workerLang) ?? DEFAULT_PREFS.localLang
+  }
   const theme: ThemeMode = stored.theme === 'dark' ? 'dark' : 'light'
   return { workerLang, localLang, uiLang, flipped: Boolean(stored.flipped), theme }
 }

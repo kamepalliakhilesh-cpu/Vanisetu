@@ -8,16 +8,16 @@ Hold one button and speak in **Bhojpuri, Hindi, Odia, or Bengali** — the other
 
 **No reading. No typing. Works offline out of the box.**
 
-[![Languages](https://img.shields.io/badge/Languages-9%20Indian%20Languages-f59e0b?style=flat-square)](#-interactive-9-language-explorer)
+[![Languages](https://img.shields.io/badge/Languages-11%20Indian%20Languages-f59e0b?style=flat-square)](#-interactive-11-language-explorer)
 [![Scenarios](https://img.shields.io/badge/Offline%20Scenarios-40%20Built--In%20(31%20Guides)-0f766e?style=flat-square)](#-interactive-field-scenario-catalog)
 [![Wispr Flow](https://img.shields.io/badge/Speech%20AI-Wispr%20Flow%20%2B%20Device%20Fallback-171512?style=flat-square)](#-architecture--resilience-pipeline)
 [![Android](https://img.shields.io/badge/Mobile-Capacitor%208%20Android-34d399?style=flat-square)](#-launch--build-paths)
-[![Playwright](https://img.shields.io/badge/Checks-159%20Passing-15803d?style=flat-square)](#-verification--test-suite)
+[![Playwright](https://img.shields.io/badge/Checks-173%20Passing-15803d?style=flat-square)](#-verification--test-suite)
 
 [Architecture](#-architecture--resilience-pipeline) ·
 [Feature Explorer](#-interactive-feature-explorer) ·
 [Wispr Proof](#-wispr-flow-build-proof--20-sentence-benchmark) ·
-[Language Matrix](#-interactive-9-language-explorer) ·
+[Language Matrix](#-interactive-11-language-explorer) ·
 [Scenario Catalog](#-interactive-field-scenario-catalog) ·
 [Judge Script](submission/judge-script.md) ·
 [Pitch Deck](submission/pitch-deck.html)
@@ -80,7 +80,7 @@ Click any module below to inspect how it works and jump straight to its implemen
 <summary><strong>1. Zero-Literacy Voice Dock & Spoken Onboarding</strong> — <em>No English reading required to start speaking</em></summary>
 
 - **Twin Hold-to-Talk Capsules**: Color-coded Worker (`#F59E0B` amber) and Local (`#14B8A6` teal) touch targets with native-script instructions (`दबा के बोलीं` / `அழுத்திப் பேசுங்க`) and audio-reactive `OrganicWaveform` halos ([TalkButton.tsx](src/components/TalkButton.tsx), [VoiceDock.tsx](src/components/VoiceDock.tsx)).
-- **Localized Zero-Literacy UI, Spoken Guide & Caregiver Lock**: Empty state headline, category tabs (`Work`/`Health`/`Pay`), feedback controls, and picture-guide audio previews localize into all 9 worker scripts ([uiStrings.ts](src/data/uiStrings.ts), [GuidesSheet.tsx](src/components/GuidesSheet.tsx)), alongside a spoken onboarding guide (`welcomePrompt` in [languages.ts](src/data/languages.ts)) and a **780 ms Caregiver long-press** (plus toast `Open` action) gating Settings so workers never accidentally change keys ([Header.tsx](src/components/Header.tsx)).
+- **Localized Zero-Literacy UI, Spoken Guide & Caregiver Lock**: Empty state headline, category tabs (`Work`/`Health`/`Pay`), feedback controls, and picture-guide audio previews localize into all 11 languages ([uiStrings.ts](src/data/uiStrings.ts), [GuidesSheet.tsx](src/components/GuidesSheet.tsx)), alongside a spoken onboarding guide (`welcomePrompt` in [languages.ts](src/data/languages.ts)) and a **780 ms Caregiver long-press** (plus toast `Open` action) gating Settings so workers never accidentally change keys ([Header.tsx](src/components/Header.tsx)).
 - **180° Table-Top Flip Mode**: One tap in [Header.tsx](src/components/Header.tsx) rotates the Local talk zone 180° for face-to-face conversations across a desk or counter ([TalkZone.tsx](src/components/TalkZone.tsx)).
 
 </details>
@@ -95,9 +95,9 @@ Click any module below to inspect how it works and jump straight to its implemen
 </details>
 
 <details>
-<summary><strong>3. Contextual 1-Tap Quick Replies (Localized in All 9 Scripts)</strong> — <em>Two-way dialogue without touching the mic</em></summary>
+<summary><strong>3. Contextual 1-Tap Quick Replies (Localized in All 11 Languages)</strong> — <em>Two-way dialogue without touching the mic</em></summary>
 
-- On the latest conversation card, [replies.ts](src/data/replies.ts) surfaces 2–3 context-aware reply chips for the **opposite speaker** with **native-script labels across all 9 Indian languages** (e.g., `இப்போ ஏற்பாடு பண்றேன்`, `5 நிமிஷம் இருங்க`, `காலை-இரவு சாப்பிட்ட பின்`) alongside compact English cues.
+- On the latest conversation card, [replies.ts](src/data/replies.ts) surfaces 2–3 context-aware reply chips for the **opposite speaker** with **native-script labels across all 11 Indian languages** (e.g., `இப்போ ஏற்பாடு பண்றேன்`, `5 நிமிஷம் இருங்க`, `காலை-இரவு சாப்பிட்ட பின்`) alongside compact English cues.
 - Tapping a chip immediately translates and speaks the reply back in the other person's language ([ChatFeed.tsx](src/components/ChatFeed.tsx)).
 
 </details>
@@ -105,7 +105,7 @@ Click any module below to inspect how it works and jump straight to its implemen
 <details>
 <summary><strong>4. Slot-Preserving & Indic-Matra-Aware Offline Translator</strong> — <em>Works in airplane mode</em></summary>
 
-- **9-Language Stopwords & No-Guess Safety Guard**: [translate.ts](src/lib/translate.ts) preserves Indic vowel signs/halants (`\p{M}`), filters stopwords across all 9 languages + English, requires confident scoring (`>= 0.58`) before auto-speaking offline, surfaces a **"Did you mean?" picture confirmation card** (`0.30–0.58`) without auto-speaking, and treats unrelated chitchat as a silent no-match prompt.
+- **11-Language Stopwords & No-Guess Safety Guard**: [translate.ts](src/lib/translate.ts) preserves Indic vowel signs/halants (`\p{M}`), filters stopwords across all 11 languages including English, requires confident scoring (`>= 0.58`) before auto-speaking offline, surfaces a **"Did you mean?" picture confirmation card** (`0.30–0.58`) without auto-speaking, and treats unrelated chitchat as a silent no-match prompt.
 - **Spoken Number-Word & Digit Slot Preservation**: Spoken Hindi/Hinglish/Indic number words (`"सात सौ पचास"` → `750`) and Indic digits (`०-९`, `০-৯`, etc.) are normalized in [ledger.ts](src/lib/ledger.ts) and injected into matched scenarios.
 - **Explicit Guided Mode vs Multi-Provider Free-Form AI**: When no AI key exists, the header explicitly signals **`Guided only`**; when configured (`OpenAI`, `Gemini`, `Groq`, or `Sarvam`), VaniSetu sends recent conversation history and extracts structured pay, overtime, and safety entities.
 
@@ -125,15 +125,15 @@ Click any module below to inspect how it works and jump straight to its implemen
 
 - **Structured Shift Safety & Pay Ledger** ([ShiftLogModal.tsx](src/components/ShiftLogModal.tsx), [ledger.ts](src/lib/ledger.ts)): Persists turns in `localStorage` (`vanisetu.messages.v1`), summarizes agreed/noted `₹` pay, overtime hours, and safety logs, reads the summary aloud in the worker's native language, and exports via **WhatsApp**, **Copy**, or `.txt` receipt.
 - **Server-Side Proxy (`/api/*`) & Neural Cloud TTS** ([api/_proxy.js](api/_proxy.js), [server.mjs](server.mjs)): On Vercel or Docker, `WISPR_API_KEY`, `LLM_API_KEY`, `SPEECH_API_KEY`, and `SARVAM_API_KEY` / `TTS_API_KEY` stay strictly server-side via `/api/health`, `/api/wispr`, `/api/translate`, `/api/whisper`, and `/api/tts` (`30 req/min/IP` rate limit) with lazy-loaded modals (`~46 kB` gzip main entry chunk) and `?demo=1` judge preload.
-- **Emergency Mode** ([EmergencyOverlay.tsx](src/components/EmergencyOverlay.tsx)): Full-screen red SOS view with alarm sweep + vibration ([audio.ts](src/lib/audio.ts)), urgent spoken phrase in all 5 local languages, and one-tap `tel:108` (Ambulance) / `tel:112` (National Emergency) links.
+- **Emergency Mode** ([EmergencyOverlay.tsx](src/components/EmergencyOverlay.tsx)): Full-screen red SOS view with alarm sweep + vibration ([audio.ts](src/lib/audio.ts)), urgent spoken phrase in all 7 local languages, and one-tap `tel:108` (Ambulance) / `tel:112` (National Emergency) links.
 
 </details>
 
 ---
 
-## 🌏 Interactive 9-Language Explorer
+## 🌏 Interactive 11-Language Explorer
 
-VaniSetu connects **4 migrant worker languages** with **5 regional destination languages**.
+VaniSetu connects **4 migrant worker languages** with **7 regional destination languages**.
 
 | Role | Language | Native Script | TTS Locale | Wispr ISO | Native Hold Hint | Native Release Hint |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -146,11 +146,13 @@ VaniSetu connects **4 migrant worker languages** with **5 regional destination l
 | **Local** | Malayalam | മലയാളം | `ml-IN` | `ml` | അമർത്തി പറയൂ | വിടൂ |
 | **Local** | Marathi | मराठी | `mr-IN` | `mr` | दाबून बोला | सोडा |
 | **Local** | Gujarati | ગુજરાતી | `gu-IN` | `gu` | દબાવીને બોલો | છોડો |
+| **Local** | Telugu | తెలుగు | `te-IN` | `te` | నొక్కి మాట్లాడండి | వదలండి |
+| **Local** | English | English | `en-IN` | `en` | Hold to speak | Release |
 
 > **Bhojpuri is Hindi-backed.** This build uses `hi-IN` STT/TTS and the Wispr `hi` language code for Bhojpuri. It does not claim native Bhojpuri ASR; the Settings voice list labels it **“Hindi voice”**.
 
 <details>
-<summary><strong>▶ Inspect real translations & Roman phonetics across all 9 languages (Sample: Safety Helmet Needed)</strong></summary>
+<summary><strong>▶ Inspect real translations & Roman phonetics across all 11 languages (Sample: Safety Helmet Needed)</strong></summary>
 
 | Language | Spoken Phrase | Roman Phonetics (`Say it`) |
 | :--- | :--- | :--- |
@@ -163,6 +165,8 @@ VaniSetu connects **4 migrant worker languages** with **5 regional destination l
 | **Malayalam** | എനിക്ക് ഒരു സേഫ്റ്റി ഹெൽമെറ്റ് വേണം. എന്റേത് പൊട്ടിപ്പോയി. | `Enikku oru safety helmet venam. Entethu pottippoyi.` |
 | **Marathi** | मला एक सेफ्टी हेल्मेट हवा आहे. माझं तुटलं आहे. | `Mala ek safety helmet hava aahe. Mazha tutla aahe.` |
 | **Gujarati** | મને એક સેફ्टी હેલ્મેટ જોઈએ. મારું તૂટી ગયું છે. | `Mane ek safety helmet joie. Maru tooti gayu chhe.` |
+| **Telugu** | నాకు ఒక సేఫ్టీ హెల్మెట్ కావాలి. నాది పగిలిపోయింది. | `Naaku oka safety helmet kaavaali. Naadi pagilipoyindi.` |
+| **English** | I need a safety helmet. Mine is broken. | `I need a safety helmet. Mine is broken.` |
 
 </details>
 
@@ -321,7 +325,7 @@ For a from-scratch check (no `node_modules`, no `dist`): `npm ci && npm run test
 
 | Suite | Checks | What It Verifies |
 | :--- | :---: | :--- |
-| [tests/smoke.mjs](tests/smoke.mjs) | **120** | Responsive layouts (`390×844`, `360×640`, `1280×900`), native-script empty state & hold hints, Caregiver lock (`780ms` / toast `Open`), spoken welcome guide, table-top flip, both 6-turn sample conversations, guide audio previews, feedback & replay, Emergency SOS (`108`/`112` & Kannada TTS), Gemini preset, explicit `Guided only` chip, multi-turn AI history & entity pills, localized quick replies, reload persistence, fullscreen Billboard, Shift Ledger spoken summary & WhatsApp share, spoken Hindi number words (`750`), compound intents, Hinglish urgent matching, `"Did you mean?"` guard (silent no-auto-speak), chitchat rejection, honestly labelled scripted Wispr preview, `?demo=1` preload, two-way PTT, and in-flight cancellation |
+| [tests/smoke.mjs](tests/smoke.mjs) | **134** | Responsive layouts (`390×844`, `360×640`, `1280×900`), native-script empty state & hold hints, Caregiver lock (`780ms` / toast `Open`), spoken welcome guide, table-top flip, both 6-turn sample conversations, guide audio previews, feedback & replay, Emergency SOS (`108`/`112` & Kannada TTS), Gemini preset, explicit `Guided only` chip, multi-turn AI history & entity pills, localized quick replies, reload persistence, fullscreen Billboard, Shift Ledger spoken summary & WhatsApp share, spoken Hindi number words (`750`), compound intents, Hinglish urgent matching, `"Did you mean?"` guard (silent no-auto-speak), chitchat rejection, honestly labelled scripted Wispr preview, `?demo=1` preload, two-way PTT, and in-flight cancellation |
 | [tests/wispr.mjs](tests/wispr.mjs) | **24** | Wispr key persistence, `POST` request shape (`Bearer` auth, language mapping, 16 kHz `RIFF` WAV, `VaniSetu` app context), exclusive mic ownership (`__recognitionStarts === 0`), Bharat code-switched `Site terms` pills, latency badge, Tamil TTS output, 401 rejected-key handling, Odia auto-detect retry, and transient outage auto-downgrade to Device speech |
 | [tests/proxy.mjs](tests/proxy.mjs) | **15** | `/api/health`, `/api/wispr`, `/api/translate`, `/api/whisper`, and `/api/tts` proxy routes, server-key injection, conversation history & entity forwarding, CORS header bypass (`x-wispr-key`), `503`/`400`/`404` handling, SPA static routing, and `30 req/min/IP` rate limiter |
 
@@ -330,9 +334,9 @@ For a from-scratch check (no `node_modules`, no `dist`): `npm ci && npm run test
 - [x] Zero-key startup works on web & Docker (`Guided only` + `Device` mode)
 - [x] Server-side `/api/*` key proxy + neural TTS (`/api/tts`) + `30 req/min/IP` rate limiting implemented for Vercel & Docker
 - [x] `localStorage` conversation persistence + structured Shift Ledger (spoken readout & WhatsApp share) + lazy-loaded modal code-splitting (`~46 kB` gzip main chunk)
-- [x] Localized native-script UI cues, Caregiver lock on Settings, `?demo=1` preload, guide audio previews, and 1-tap quick replies across all 9 Indian languages
+- [x] Localized native-script UI cues, Caregiver lock on Settings, `?demo=1` preload, guide audio previews, and 1-tap quick replies across all 11 Indian languages
 - [x] Capacitor 8 Android shell configured for `ai.vanisetu.app` / `VaniSetu` and synced via `npm run android:sync`
-- [x] 159 / 159 automated checks passing (`smoke.mjs` + `wispr.mjs` + `proxy.mjs`)
+- [x] 173 / 173 automated checks passing (`smoke.mjs` + `wispr.mjs` + `proxy.mjs`)
 - [ ] Add `WISPR_API_KEY` (server) or `VITE_WISPR_API_KEY` (`.env.local` for APK), complete the 20-sentence live benchmark table, and attach your Flow screenshot + 90s demo video before Round 3 presentation
 
 ---
@@ -364,15 +368,15 @@ vanisetu/
 │   │   ├── SimulateModal.tsx    Two 6-turn sample conversations
 │   │   └── EmergencyOverlay.tsx Fullscreen SOS + alarm + 108/112 dialing
 │   ├── data/
-│   │   ├── languages.ts         9 languages, TTS/STT locales, native hints, welcome & SOS prompts
-│   │   ├── uiStrings.ts         Native-script zero-literacy UI strings across all 9 languages
+│   │   ├── languages.ts         11 languages, TTS/STT locales, native hints, welcome & SOS prompts
+│   │   ├── uiStrings.ts         Native-script zero-literacy UI strings across all 11 languages
 │   │   ├── replies.ts           Contextual 1-tap quick-reply mappings
 │   │   ├── scenariosWork.ts     13 work, safety, and reply scenarios
 │   │   ├── scenariosHealth.ts   15 health, urgent symptom, and reply scenarios
 │   │   ├── scenariosPay.ts      12 pay, leave, ration, and reply scenarios
 │   │   └── samples.ts           Two 6-turn demo scripts
 │   └── lib/
-│       ├── translate.ts         9-language stopword-filtered, multi-intent matcher + multi-turn AI
+│       ├── translate.ts         11-language stopword-filtered, multi-intent matcher + multi-turn AI
 │       ├── ledger.ts            Indic number-word parser, pay/safety entity extractor & spoken summary
 │       ├── wispr.ts             Wispr Flow REST client, 21-term dictionary, AudioWorklet 16 kHz capture
 │       ├── wav.ts               WAV PCM16 encoder, OfflineAudioContext resampler, base64
@@ -383,7 +387,7 @@ vanisetu/
 ├── tests/
 │   ├── chrome.mjs               Cross-platform browser finder + speech synthesis/recognition stubs
 │   ├── run-all.mjs              Self-contained server + suite runner (`npm test`)
-│   ├── smoke.mjs                120 E2E browser checks
+│   ├── smoke.mjs                134 E2E browser checks
 │   ├── wispr.mjs                24 Wispr Flow API, Odia retry & outage fallback checks
 │   └── proxy.mjs                15 server proxy (/api/*) & rate-limiter checks
 ├── submission/

@@ -383,8 +383,21 @@ export function offlineTranslate(
     const secScenario = SCENARIO_BY_ID[secondary.scenarioId]
     const secPhrase = secScenario?.phrases[targetLang]
     if (secScenario && secPhrase) {
-      const firstPart = cleanText.split(CLAUSE_SPLITTER)[0] || cleanText
-      const adapted1 = applySlotPreservation(scenario.id, firstPart, phrase.text, phrase.phon)
+      const clauseParts = cleanText
+        .split(CLAUSE_SPLITTER)
+        .map((part) => part.trim())
+        .filter(Boolean)
+      // Preserve the primary scenario's slots from the clause that actually
+      // matched it, not blindly from the first clause. Otherwise a compound
+      // like "two days leave and 1000 advance" would stamp "2" into the
+      // advance amount.
+      const primaryClause =
+        clauseParts.find(
+          (part) => findOfflineMatch(part, sourceLang)?.scenarioId === scenario.id,
+        ) ??
+        clauseParts[0] ??
+        cleanText
+      const adapted1 = applySlotPreservation(scenario.id, primaryClause, phrase.text, phrase.phon)
       const adapted2 = applySlotPreservation(secScenario.id, secondary.clause, secPhrase.text, secPhrase.phon)
       return {
         sourceText: cleanText,

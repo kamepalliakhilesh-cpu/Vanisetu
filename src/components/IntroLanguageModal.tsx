@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { AnimatePresence } from 'motion/react'
 import * as m from 'motion/react-m'
 import { ArrowRight, Check, Globe, RotateCcw, Volume2, X } from 'lucide-react'
@@ -37,10 +37,45 @@ export function IntroLanguageModal({
   onClose,
   onReplayIntro,
 }: IntroLanguageModalProps) {
+  const cardRef = useRef<HTMLDivElement | null>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    restoreFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const card = cardRef.current
+    const target = card?.querySelector<HTMLElement>('.intro-lang-tile-main.is-selected, .intro-lang-tile-main')
+    ;(target ?? card?.querySelector<HTMLElement>('.close-btn'))?.focus()
+    return () => {
+      restoreFocusRef.current?.focus?.()
+    }
+  }, [open])
+
   useEffect(() => {
     if (!open) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose()
+      if (event.key === 'Escape') {
+        onClose()
+        return
+      }
+      if (event.key !== 'Tab') return
+      const card = cardRef.current
+      if (!card) return
+      const focusables = Array.from(
+        card.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((node) => node.offsetParent !== null)
+      if (focusables.length === 0) return
+      const first = focusables[0]
+      const last = focusables[focusables.length - 1]
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
@@ -68,6 +103,7 @@ export function IntroLanguageModal({
           }}
         >
           <m.div
+            ref={cardRef}
             className="intro-modal-card is-select"
             initial={{ opacity: 0, scale: 0.94, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -95,7 +131,10 @@ export function IntroLanguageModal({
                 </button>
               </header>
 
-              <div className="intro-lang-grid" role="listbox" aria-label="App interface languages">
+              {/* A listbox may only own options; each tile here also holds a
+                  separate "hear greeting" button, so this is a labelled group
+                  of toggle buttons instead of an invalid listbox. */}
+              <div className="intro-lang-grid" role="group" aria-label="App interface languages">
                 {DISPLAY_LANG_ORDER.map((code, index) => {
                   const item = LANGUAGES[code]
                   const selected = code === uiLang
@@ -109,8 +148,7 @@ export function IntroLanguageModal({
                     >
                       <button
                         type="button"
-                        role="option"
-                        aria-selected={selected}
+                        aria-pressed={selected}
                         className="intro-lang-tile-main"
                         aria-label={`${item.name} — ${item.native}${selected ? ', selected' : ''}`}
                         onClick={() => {

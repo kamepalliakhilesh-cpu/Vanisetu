@@ -1560,6 +1560,14 @@
   text-align: left;
 }
 
+/* Keep the keyboard ring inside the rounded tile instead of drawing a second
+   offset ring on top of the selected border. */
+.intro-lang-tile-main:focus-visible {
+  outline: 2px solid var(--worker);
+  outline-offset: -3px;
+  border-radius: 13px;
+}
+
 .intro-script-chip {
   flex: none;
   width: 34px;
